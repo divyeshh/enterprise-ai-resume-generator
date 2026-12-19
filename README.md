@@ -2,7 +2,7 @@
 
 ResumeForge AI is a production-style, zero-cost Enterprise AI Resume Generator Agent. It accepts candidate evidence and a target job description, analyzes candidate qualifications, performs explainable ATS-oriented optimization, generates a resume without inventing facts, reviews the result, and prepares structured JSON for PDF and DOCX export.
 
-The repository is currently in **Phase 1**. A minimal FastAPI backend and project documentation are implemented; authentication, databases, LLM providers, agents, RAG, MCP, frontend functionality and monitoring are intentionally not implemented yet.
+The repository is currently in **Phase 2**. A minimal FastAPI application, SQLite/PostgreSQL-ready SQLAlchemy database, Alembic migrations, Argon2 password hashing, PyJWT authentication, role-based authorization and security middleware are implemented. LLM agents, RAG, MCP, frontend functionality and monitoring are intentionally not implemented yet.
 
 ## Architecture
 
@@ -54,6 +54,33 @@ Copy-Item .env.example .env
 & .\.venv\Scripts\python.exe -m pip install -e ".\backend[test,lint]"
 ```
 
+## Phase 2 database setup
+
+Run migrations from the backend directory:
+
+```powershell
+Set-Location backend
+& ..\.venv\Scripts\python.exe -m alembic upgrade head
+```
+
+Create the first administrator interactively:
+
+```powershell
+Set-Location backend
+& ..\.venv\Scripts\python.exe -m scripts.init_admin
+```
+
+Environment variables can instead supply `ADMIN_FULL_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Never commit an `.env` file or database containing real credentials.
+For example, set them only in the current PowerShell process:
+
+```powershell
+$env:ADMIN_FULL_NAME = "Synthetic Administrator"
+$env:ADMIN_EMAIL = "admin.synthetic@example.com"
+$env:ADMIN_PASSWORD = "ChangeMe-Synthetic123!"
+& ..\.venv\Scripts\python.exe -m scripts.init_admin
+Remove-Item Env:ADMIN_FULL_NAME,Env:ADMIN_EMAIL,Env:ADMIN_PASSWORD
+```
+
 ## Run the application
 
 ```powershell
@@ -76,7 +103,7 @@ Set-Location backend
 & ..\.venv\Scripts\python.exe -m ruff check app tests
 ```
 
-Phase 1 currently has two passing endpoint tests and Ruff lint configuration.
+Phase 2 currently has 19 passing tests and Ruff lint configuration.
 
 ## Configuration
 

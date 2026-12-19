@@ -1,0 +1,41 @@
+# ResumeForge AI Security
+
+## Phase 2 controls
+
+- Passwords use Argon2 through `pwdlib`.
+- JWTs use PyJWT and an environment-configured secret and signing algorithm.
+- Only `HS256`, `HS384` and `HS512` are accepted.
+- Production rejects a missing, short or default JWT secret.
+- Public registration cannot set an administrator role or approval state.
+- Newly registered users are active but require approval.
+- Login rejects inactive and unapproved accounts.
+- Administrator endpoints require an approved, active administrator.
+- CORS origins are explicitly configured.
+- Request size limits use `Content-Length`.
+- Registration and login use an in-memory fixed-window limiter.
+- Correlation IDs and security response headers are added to responses.
+- Centralized handlers return safe client-facing errors.
+
+## Structured audit events
+
+The application records registration, successful login, failed login, unauthorized access, administrator approval changes and application errors. Events include timestamps and available correlation IDs. Passwords, tokens, authorization headers and raw request bodies are never logged.
+
+## Rate-limiter limitation
+
+The in-memory limiter is suitable for one local development process. Multi-worker or distributed deployments require a shared limiter such as Redis.
+
+## Secrets
+
+Copy `.env.example` to `.env` and replace the development JWT secret before production use. `.env`, SQLite databases, virtual environments and generated documents are excluded by Git.
+
+## Administrator bootstrap
+
+The CLI refuses to promote or approve an existing public account. An existing administrator account is treated as an already initialized bootstrap and returns successfully. This prevents an account created by public registration from inheriting administrator privileges by reusing its email.
+
+## JWT secret generation
+
+On Windows PowerShell, generate a local secret without displaying or persisting it in source code:
+
+```powershell
+[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+```

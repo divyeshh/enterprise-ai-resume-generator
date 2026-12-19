@@ -2,7 +2,7 @@
 
 ## Current phase
 
-**Phase 1 — Initial project scaffolding and minimal FastAPI backend**
+**Phase 2 — Database, Authentication and Security**
 
 Status: Complete
 
@@ -23,14 +23,16 @@ Status: Complete
 - Verified live API startup and OpenAPI paths.
 - Completed a tracked-file and ignore-rule security review.
 
-## Phase 1 test results
+## Phase 2 test results
 
 - Final test command: `python -m pytest -q` from `backend/`
-- Result: `2 passed`
+- Result: `19 passed`
 - Ruff command: `python -m ruff check app tests`
 - Result: `All checks passed`
 - Live verification: root, health and Swagger documentation returned successful responses.
-- Lint status: Ruff is configured for Python 3.12 in `backend/pyproject.toml`.
+- Migration smoke test: initial users migration upgraded successfully.
+- Administrator smoke test: first administrator creation was successful and a second run was idempotent.
+- Live verification: health, login, `/me` and administrator user listing succeeded.
 
 ## Technical decisions
 

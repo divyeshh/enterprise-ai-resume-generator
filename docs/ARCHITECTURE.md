@@ -20,6 +20,22 @@ Logging, monitoring, error handling, security, request tracing and configuration
 
 Phase 1 is intentionally limited to a minimal FastAPI service and project scaffolding. Authentication, databases, LLM providers, agents, RAG, MCP, the frontend and monitoring are reserved for later phases.
 
+## Phase 2 implementation
+
+Phase 2 adds:
+
+- SQLAlchemy 2.x engine and session dependencies.
+- SQLite local development and testing.
+- PostgreSQL-compatible `DATABASE_URL` support.
+- Alembic migrations.
+- A normalized, indexed `users` table.
+- Argon2 password hashing.
+- PyJWT bearer authentication.
+- Standard-user registration and administrator approval.
+- Role-based authorization.
+- Correlation IDs, security headers, body limits and local rate limiting.
+- JSON structured audit logging.
+
 ## Planned components
 
 - `backend/app/api/`: versioned HTTP routes.
