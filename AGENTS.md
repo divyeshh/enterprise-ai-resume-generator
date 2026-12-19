@@ -182,3 +182,52 @@ If a proposed technology requires payment, replace it with a free alternative or
 The complete application must remain functional without any paid API subscription.
 
 This policy overrides conflicting technology choices elsewhere in the project instructions.
+
+## Git and GitHub Development Workflow
+
+This project uses a public GitHub repository for version control, development tracking and final capstone submission.
+
+### Git Requirements
+
+- Use main as the primary stable branch.
+- Create a dedicated feature branch for each implementation phase.
+- Inspect git status before modifying files.
+- Preserve existing working functionality.
+- Never commit secrets, credentials, personal data, local databases, virtual environments or generated documents.
+- Review staged changes before committing.
+- Run all relevant tests and linting before creating a commit.
+- Use meaningful conventional commit messages.
+- Do not force-push or rewrite published Git history.
+- Do not merge or push changes without my approval.
+
+### Development Progress Tracking
+
+Maintain docs/PROGRESS.md containing:
+
+- Current project phase
+- Completed features
+- Pending features
+- Test results
+- Known issues
+- Technical decisions
+- Security considerations
+- Next implementation steps
+
+Update this document at the end of every phase.
+
+### Phase Completion Workflow
+
+1. Create a feature branch.
+2. Implement the requested phase.
+3. Execute automated tests and linting.
+4. Fix discovered issues.
+5. Update README and relevant documentation.
+6. Update docs/PROGRESS.md.
+7. Review Git changes for sensitive information.
+8. Create a meaningful Git commit.
+9. Request approval to merge and push.
+10. Create a milestone tag after successful integration.
+
+Development phases should proceed immediately after approval. Do not impose artificial waiting periods based on the two-week assignment deadline.
+
+All GitHub features and development tools must remain free of additional charges.
