@@ -142,3 +142,43 @@ Do not claim tests passed unless they were actually executed.
 When uncertain about dependency compatibility, verify the installed versions and official documentation.
 
 The final application must be reproducible, secure by design, documented and suitable for submission through a public GitHub repository.
+
+## Mandatory Zero-Cost Development Policy
+
+The entire project must be developed, tested and runnable without purchasing any additional subscription, paid API credits, cloud services or LLM tokens.
+
+### LLM Requirements
+
+- Use Ollama as the default LLM runtime.
+- Use freely downloadable local language models.
+- Default model: qwen2.5:7b, subject to available hardware.
+- Support configurable smaller models for low-resource environments.
+- All four agents must support the same local LLM through separate prompts and structured output schemas.
+- Use local embeddings through Sentence Transformers.
+- Do not use paid OpenAI, Anthropic, Gemini or other commercial inference APIs.
+- Do not require API keys for the default application.
+- Do not automatically fall back to paid services.
+- Implement a mock LLM provider for automated testing.
+- Implement configurable context limits, timeouts and bounded retries to manage local hardware resources.
+
+### Infrastructure Requirements
+
+- Use free and open-source frameworks and libraries.
+- Run PostgreSQL, ChromaDB, Prometheus and Grafana locally.
+- Use Docker Compose for reproducible deployment.
+- Use a free public GitHub repository.
+- Do not require paid cloud hosting.
+- Do not require paid authentication providers.
+- Do not require paid monitoring or alerting services.
+- Do not require paid vector database services.
+- Use synthetic candidate profiles for demonstrations and public tests.
+
+### Cost Control
+
+Before introducing any dependency or external service, verify that the default project workflow does not incur charges.
+
+If a proposed technology requires payment, replace it with a free alternative or obtain my explicit approval before proceeding.
+
+The complete application must remain functional without any paid API subscription.
+
+This policy overrides conflicting technology choices elsewhere in the project instructions.
