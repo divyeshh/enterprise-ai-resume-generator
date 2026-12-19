@@ -10,6 +10,9 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
+build/
+dist/
+*.egg-info/
 
 # Environment and secrets
 .env
@@ -22,6 +25,19 @@ data/
 *.db
 *.sqlite
 *.sqlite3
+*.pdf
+*.docx
+
+# Local AI models and model caches
+models/
+checkpoints/
+.cache/
+*.gguf
+*.safetensors
+*.onnx
+*.pt
+*.pth
+*.bin
 
 # IDE and operating system
 .vscode/*
