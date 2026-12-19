@@ -27,8 +27,10 @@ Status: Complete
 
 - Final test command: `python -m pytest -q` from `backend/`
 - Result: `2 passed`
+- Ruff command: `python -m ruff check app tests`
+- Result: `All checks passed`
 - Live verification: root, health and Swagger documentation returned successful responses.
-- Lint status: no repository lint configuration or lint dependency existed in Phase 1.
+- Lint status: Ruff is configured for Python 3.12 in `backend/pyproject.toml`.
 
 ## Technical decisions
 

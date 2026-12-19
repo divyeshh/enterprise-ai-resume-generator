@@ -51,7 +51,7 @@ Clone the repository and use the existing Python 3.12 virtual environment:
 Set-Location enterprise-ai-resume-generator
 Copy-Item .env.example .env
 & .\.venv\Scripts\python.exe -m pip install --upgrade pip
-& .\.venv\Scripts\python.exe -m pip install -e ".\backend[test]"
+& .\.venv\Scripts\python.exe -m pip install -e ".\backend[test,lint]"
 ```
 
 ## Run the application
@@ -73,9 +73,10 @@ Open:
 ```powershell
 Set-Location backend
 & ..\.venv\Scripts\python.exe -m pytest
+& ..\.venv\Scripts\python.exe -m ruff check app tests
 ```
 
-Phase 1 currently has two passing endpoint tests. No lint configuration is present yet.
+Phase 1 currently has two passing endpoint tests and Ruff lint configuration.
 
 ## Configuration
 
