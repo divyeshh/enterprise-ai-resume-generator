@@ -1,7 +1,7 @@
 [project]
 name = "resumeforge-ai-backend"
-version = "0.2.0"
-description = "Database and authentication backend for ResumeForge AI"
+version = "0.3.0"
+description = "Phase 3 candidate profile and resume schema backend"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "anyio>=4.1,<4.10",

@@ -43,3 +43,26 @@ def test_initial_migration_creates_users_schema(migration_database_url: str) -> 
     }.issubset(columns)
     assert inspector.get_unique_constraints("users")
     engine.dispose()
+
+
+def test_phase3_migration_downgrade_and_reupgrade(
+    migration_database_url: str,
+) -> None:
+    config = Config("alembic.ini")
+    config.set_main_option("sqlalchemy.url", migration_database_url)
+    command.upgrade(config, "head")
+
+    engine = create_engine(migration_database_url)
+    assert "resumes" in inspect(engine).get_table_names()
+
+    command.downgrade(config, "20261219_001")
+    engine.dispose()
+    engine = create_engine(migration_database_url)
+    table_names = inspect(engine).get_table_names()
+    assert "users" in table_names
+    assert "resumes" not in table_names
+    assert "candidate_profiles" not in table_names
+    assert "job_descriptions" not in table_names
+    engine.dispose()
+
+    command.upgrade(config, "head")

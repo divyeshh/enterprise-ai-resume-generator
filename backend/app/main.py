@@ -6,7 +6,10 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.admin import router as admin_router
 from app.api.v1.auth import router as auth_router
+from app.api.v1.jobs import router as jobs_router
 from app.api.v1.me import router as me_router
+from app.api.v1.profiles import router as profiles_router
+from app.api.v1.resumes import router as resumes_router
 from app.core.audit import audit_logger
 from app.core.config import get_settings
 from app.core.middleware import CorrelationAndSecurityMiddleware
@@ -40,15 +43,26 @@ def create_app() -> FastAPI:
     application.include_router(auth_router, prefix="/api/v1")
     application.include_router(me_router, prefix="/api/v1")
     application.include_router(admin_router, prefix="/api/v1")
+    application.include_router(profiles_router, prefix="/api/v1")
+    application.include_router(jobs_router, prefix="/api/v1")
+    application.include_router(resumes_router, prefix="/api/v1")
 
     @application.exception_handler(RequestValidationError)
     async def validation_exception_handler(
         _: Request,
         exc: RequestValidationError,
     ) -> JSONResponse:
+        errors = [
+            {
+                "type": error["type"],
+                "loc": error["loc"],
+                "msg": error["msg"],
+            }
+            for error in exc.errors()
+        ]
         return JSONResponse(
             status_code=422,
-            content={"detail": "Invalid request", "errors": exc.errors()},
+            content={"detail": "Invalid request", "errors": errors},
         )
 
     @application.exception_handler(HTTPException)

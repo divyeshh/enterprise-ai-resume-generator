@@ -29,7 +29,7 @@ data/
 *.docx
 
 # Local AI models and model caches
-models/
+/models/
 checkpoints/
 .cache/
 *.gguf

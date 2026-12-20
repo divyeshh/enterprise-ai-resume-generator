@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     """Environment-based application settings."""
 
     app_name: str = "ResumeForge AI"
-    app_version: str = "0.2.0"
+    app_version: str = "0.3.0"
     environment: str = "development"
     debug: bool = False
     database_url: str = f"sqlite:///{PROJECT_ROOT / 'data' / 'resumeforge.db'}"

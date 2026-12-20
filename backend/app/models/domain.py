@@ -1,0 +1,169 @@
+import enum
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, JSON, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+class CandidateProfile(Base):
+    __tablename__ = "candidate_profiles"
+
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    profile_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+    )
+
+    resumes: Mapped[list["Resume"]] = relationship(
+        back_populates="candidate_profile",
+        passive_deletes=True,
+    )
+
+    __table_args__ = (
+        Index("ix_candidate_profiles_user_created", "user_id", "created_at"),
+    )
+
+
+class JobDescription(Base):
+    __tablename__ = "job_descriptions"
+
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    company: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    location: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    raw_description: Mapped[str] = mapped_column(Text, nullable=False)
+    employment_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    seniority_level: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    source_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+    )
+
+    resumes: Mapped[list["Resume"]] = relationship(
+        back_populates="job_description",
+        passive_deletes=True,
+    )
+
+    __table_args__ = (
+        Index("ix_job_descriptions_user_created", "user_id", "created_at"),
+    )
+
+
+class ResumeGenerationStatus(str, enum.Enum):
+    PENDING = "pending"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    NEEDS_REVIEW = "needs_review"
+
+
+class Resume(Base):
+    __tablename__ = "resumes"
+
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    candidate_profile_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("candidate_profiles.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    job_description_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("job_descriptions.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    generation_status: Mapped[ResumeGenerationStatus] = mapped_column(
+        Enum(
+            ResumeGenerationStatus,
+            native_enum=False,
+            validate_strings=True,
+        ),
+        nullable=False,
+        default=ResumeGenerationStatus.PENDING,
+        index=True,
+    )
+    resume_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    ats_evaluation: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    review_results: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    failure_info: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    profile_snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)
+    job_snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+    )
+
+    candidate_profile: Mapped[CandidateProfile] = relationship(
+        back_populates="resumes",
+    )
+    job_description: Mapped[JobDescription] = relationship(
+        back_populates="resumes",
+    )
+
+    __table_args__ = (
+        Index("ix_resumes_user_status", "user_id", "generation_status"),
+        Index("ix_resumes_user_created", "user_id", "created_at"),
+    )

@@ -1,0 +1,74 @@
+{
+  "title": "Senior Python Developer Candidate",
+  "profile": {
+    "contact": {
+      "full_name": "Synthetic Candidate",
+      "email": "synthetic.candidate@example.com",
+      "phone": "+1-555-0100",
+      "location": "Remote, United States",
+      "links": [
+        {
+          "label": "Portfolio",
+          "url": "https://example.com/synthetic-candidate"
+        }
+      ]
+    },
+    "professional_summary": "Software engineer with synthetic experience building APIs and data applications.",
+    "technical_skills": {
+      "Languages": ["Python", "SQL"],
+      "Frameworks": ["FastAPI", "SQLAlchemy"],
+      "Data": ["PostgreSQL", "ChromaDB"]
+    },
+    "employment": [
+      {
+        "id": "employment-1",
+        "employer": "Example Software Company",
+        "job_title": "Senior Software Engineer",
+        "location": "Remote",
+        "start_date": "2022-01-01",
+        "end_date": null,
+        "is_current": true,
+        "responsibilities": ["Designed API services for internal business workflows."],
+        "achievements": ["Reduced synthetic service response time through query optimization."],
+        "technologies": ["Python", "FastAPI", "PostgreSQL"]
+      }
+    ],
+    "education": [
+      {
+        "id": "education-1",
+        "institution": "Example Technical University",
+        "degree": "BSc",
+        "field_of_study": "Computer Science",
+        "start_date": "2016-09-01",
+        "end_date": "2020-06-01",
+        "description": "Synthetic degree record."
+      }
+    ],
+    "projects": [
+      {
+        "id": "project-1",
+        "name": "Synthetic Data API",
+        "description": "Built a synthetic REST API for internal analytics.",
+        "business_problem": "Teams needed a consistent local data interface.",
+        "responsibilities": ["Implemented validation, persistence and tests."],
+        "technologies": ["Python", "FastAPI", "SQLite"],
+        "results": ["Delivered an end-to-end synthetic prototype."],
+        "url": "https://example.com/synthetic-data-api"
+      }
+    ],
+    "certifications": [],
+    "achievements": [],
+    "languages": [
+      {
+        "language": "English",
+        "proficiency": "native"
+      }
+    ],
+    "career_preferences": {
+      "target_role": "Senior Python Engineer",
+      "preferred_locations": ["Remote"],
+      "employment_types": ["full_time"],
+      "work_preferences": ["remote"]
+    }
+  }
+}

@@ -15,6 +15,9 @@
 - Registration and login use an in-memory fixed-window limiter.
 - Correlation IDs and security response headers are added to responses.
 - Centralized handlers return safe client-facing errors.
+- Candidate profiles, job descriptions and resumes are filtered by authenticated user ID.
+- Public profile and job payloads cannot set ownership or internal resume status.
+- Source snapshots are used to preserve resume reproducibility.
 
 ## Structured audit events
 

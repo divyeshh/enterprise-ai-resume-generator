@@ -36,6 +36,19 @@ Phase 2 adds:
 - Correlation IDs, security headers, body limits and local rate limiting.
 - JSON structured audit logging.
 
+## Phase 3 implementation
+
+Phase 3 adds:
+
+- Pydantic candidate profile, job description and fixed resume document schemas.
+- SQLAlchemy `candidate_profiles`, `job_descriptions` and `resumes` models.
+- Generic JSON columns that compile as SQLite JSON or PostgreSQL JSON on supported databases.
+- User foreign keys with cascading user deletion and restricted profile/job deletion when resumes reference them.
+- Profile/job/ resume snapshots for reproducible generation records.
+- Authenticated profile, job and resume CRUD with derived user ownership.
+- Internal resume creation and status update services; public clients cannot set internal status or fabricated AI results.
+- Synthetic profile and job examples for Swagger and tests.
+
 ## Planned components
 
 - `backend/app/api/`: versioned HTTP routes.

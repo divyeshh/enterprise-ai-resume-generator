@@ -12,6 +12,19 @@
 | GET | `/api/v1/auth/protected` | Verify bearer authentication |
 | GET | `/api/v1/admin/users` | List users; administrator only |
 | PATCH | `/api/v1/admin/users/{user_id}/approval` | Approve or revoke approval; administrator only |
+| POST | `/api/v1/profiles` | Create an owned candidate profile |
+| GET | `/api/v1/profiles` | List owned candidate profiles |
+| GET | `/api/v1/profiles/{profile_id}` | Retrieve an owned candidate profile |
+| PATCH | `/api/v1/profiles/{profile_id}` | Safely update an owned candidate profile |
+| DELETE | `/api/v1/profiles/{profile_id}` | Delete an unreferenced candidate profile |
+| POST | `/api/v1/jobs` | Create an owned job description |
+| GET | `/api/v1/jobs` | List owned job descriptions |
+| GET | `/api/v1/jobs/{job_id}` | Retrieve an owned job description |
+| PATCH | `/api/v1/jobs/{job_id}` | Safely update an owned job description |
+| DELETE | `/api/v1/jobs/{job_id}` | Delete an unreferenced job description |
+| GET | `/api/v1/resumes` | List owned resume records |
+| GET | `/api/v1/resumes/{resume_id}` | Retrieve an owned resume record |
+| DELETE | `/api/v1/resumes/{resume_id}` | Delete an owned resume record |
 
 ## Windows PowerShell examples
 
@@ -50,3 +63,14 @@ Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/auth/me" -Headers $headers
 - Login failures return generic invalid-credential responses where appropriate.
 - All protected routes require `Authorization: Bearer <token>`.
 - Swagger UI supports bearer authentication through its Authorize control.
+
+## Phase 3 profile and job examples
+
+Synthetic Swagger examples are available in:
+
+- `examples/synthetic_candidate_profile.json`
+- `examples/synthetic_job_description.json`
+
+Profile and job resources are owned by the authenticated user. Client-supplied user IDs are not accepted. Cross-user profile, job and resume IDs return 404 to reduce resource enumeration.
+
+Profiles and job descriptions cannot be deleted while referenced by a resume. The API returns 409 Conflict in that case. This preserves source reproducibility snapshots stored on each resume.

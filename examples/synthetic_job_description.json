@@ -1,0 +1,9 @@
+{
+  "title": "Senior Python Engineer",
+  "company": "Example AI Company",
+  "location": "Remote",
+  "raw_description": "We are seeking a synthetic senior Python engineer to build secure REST APIs, work with PostgreSQL, and collaborate with an engineering team. Required skills include Python, FastAPI, SQLAlchemy and test-driven development. Preferred skills include Kubernetes and observability.",
+  "employment_type": "full_time",
+  "seniority_level": "senior",
+  "source_url": "https://example.com/jobs/senior-python-engineer"
+}

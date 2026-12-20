@@ -2,7 +2,7 @@
 
 ResumeForge AI is a production-style, zero-cost Enterprise AI Resume Generator Agent. It accepts candidate evidence and a target job description, analyzes candidate qualifications, performs explainable ATS-oriented optimization, generates a resume without inventing facts, reviews the result, and prepares structured JSON for PDF and DOCX export.
 
-The repository is currently in **Phase 2**. A minimal FastAPI application, SQLite/PostgreSQL-ready SQLAlchemy database, Alembic migrations, Argon2 password hashing, PyJWT authentication, role-based authorization and security middleware are implemented. LLM agents, RAG, MCP, frontend functionality and monitoring are intentionally not implemented yet.
+The repository is currently in **Phase 3**. It includes the FastAPI foundation, SQLite/PostgreSQL-ready SQLAlchemy database, Alembic migrations, Argon2 authentication, candidate and job-description schemas/APIs, and the structured resume persistence foundation. LLM agents, RAG, MCP, frontend functionality and monitoring are intentionally not implemented yet.
 
 ## Architecture
 
@@ -54,12 +54,22 @@ Copy-Item .env.example .env
 & .\.venv\Scripts\python.exe -m pip install -e ".\backend[test,lint]"
 ```
 
-## Phase 2 database setup
+## Phase 2 and Phase 3 database setup
 
 Run migrations from the backend directory:
 
 ```powershell
 Set-Location backend
+& ..\.venv\Scripts\python.exe -m alembic upgrade head
+```
+
+To inspect migration state or return to an earlier revision:
+
+```powershell
+Set-Location backend
+& ..\.venv\Scripts\python.exe -m alembic current
+& ..\.venv\Scripts\python.exe -m alembic history
+& ..\.venv\Scripts\python.exe -m alembic downgrade 20261219_001
 & ..\.venv\Scripts\python.exe -m alembic upgrade head
 ```
 
@@ -103,7 +113,7 @@ Set-Location backend
 & ..\.venv\Scripts\python.exe -m ruff check app tests
 ```
 
-Phase 2 currently has 19 passing tests and Ruff lint configuration.
+Phase 3 currently has 28 passing tests and Ruff lint configuration.
 
 ## Configuration
 
