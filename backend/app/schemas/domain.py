@@ -42,5 +42,7 @@ class ResumeResponse(BaseModel):
     ats_evaluation: dict | None = None
     review_results: dict | None = None
     failure_info: dict | None = None
+    current_stage: str | None = None
+    execution_metadata: dict | None = None
     created_at: datetime
     updated_at: datetime

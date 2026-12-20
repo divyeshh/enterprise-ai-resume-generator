@@ -49,6 +49,21 @@ Phase 3 adds:
 - Internal resume creation and status update services; public clients cannot set internal status or fabricated AI results.
 - Synthetic profile and job examples for Swagger and tests.
 
+## Phase 5 implementation
+
+Phase 5 adds exactly four primary agents:
+
+- Profile Analyzer
+- ATS Optimizer
+- Resume Writer
+- Reviewer
+
+LangGraph connects these nodes with conditional writer/reviewer routing and a two-revision limit. Generation state contains snapshots, typed analyses, status, safe errors and execution metadata. The in-process executor has a bounded queue, deadline and call budget. Active generations cannot be deleted.
+
+## ATS score formula
+
+The internal alignment heuristic uses 70 percent for required skills and 30 percent for preferred skills. The final score is from 0 to 100 and is not an employer ATS score or hiring probability.
+
 ## Phase 4 implementation
 
 Phase 4 adds:

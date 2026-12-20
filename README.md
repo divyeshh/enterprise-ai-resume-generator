@@ -2,7 +2,7 @@
 
 ResumeForge AI is a production-style, zero-cost Enterprise AI Resume Generator Agent. It accepts candidate evidence and a target job description, analyzes candidate qualifications, performs explainable ATS-oriented optimization, generates a resume without inventing facts, reviews the result, and prepares structured JSON for PDF and DOCX export.
 
-The repository is currently in **Phase 4**. It includes the FastAPI foundation, SQLite/PostgreSQL-ready SQLAlchemy database, Alembic migrations, Argon2 authentication, candidate and job-description schemas/APIs, structured resume persistence, and a local Ollama provider with deterministic mock testing. LLM agents, LangGraph, RAG, MCP, frontend functionality and monitoring are intentionally not implemented yet.
+The repository is currently in **Phase 5**. It includes the FastAPI foundation, SQLite/PostgreSQL-ready SQLAlchemy database, Alembic migrations, Argon2 authentication, candidate/job schemas, structured resume persistence, local Ollama/mock providers, four LLM agents and a LangGraph generation workflow. RAG, MCP, frontend functionality and monitoring are intentionally not implemented yet.
 
 ## Architecture
 
@@ -150,6 +150,45 @@ Run the opt-in live pytest check:
 $env:LIVE_OLLAMA_TEST = "1"
 & ..\.venv\Scripts\python.exe -m pytest tests/test_live_ollama.py -m live -q
 Remove-Item Env:LIVE_OLLAMA_TEST
+```
+
+## Phase 5 resume generation
+
+Run migrations and start the backend:
+
+```powershell
+Set-Location backend
+& ..\.venv\Scripts\python.exe -m alembic upgrade head
+& ..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+With an approved synthetic user, create a profile and job through Swagger, then submit:
+
+```powershell
+$headers = @{ Authorization = "Bearer $token" }
+$body = @{
+    candidate_profile_id = "<profile-id>"
+    job_description_id = "<job-id>"
+    resume_title = "Synthetic Senior Python Resume"
+} | ConvertTo-Json
+$accepted = Invoke-RestMethod `
+    -Method Post `
+    -Uri "http://127.0.0.1:8000/api/v1/resumes/generate" `
+    -Headers $headers `
+    -ContentType "application/json" `
+    -Body $body
+Invoke-RestMethod `
+    -Uri "http://127.0.0.1:8000/api/v1/resumes/$($accepted.generation_id)" `
+    -Headers $headers
+```
+
+Run the real synthetic end-to-end demonstration:
+
+```powershell
+$env:LLM_PROVIDER = "ollama"
+$env:LLM_MODEL = "qwen2.5:7b"
+Set-Location backend
+& ..\.venv\Scripts\python.exe -m scripts.resume_demo
 ```
 
 ## Configuration

@@ -1,0 +1,92 @@
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.resume import EvidenceReference
+
+
+class AgentExecutionMetadata(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    agent: str
+    provider: str
+    model: str
+    duration_seconds: float = Field(ge=0)
+    input_tokens: int | None = Field(default=None, ge=0)
+    output_tokens: int | None = Field(default=None, ge=0)
+    retry_count: int = Field(default=0, ge=0)
+
+
+class ProfileAnalysis(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    technical_skills: dict[str, list[str]] = Field(default_factory=dict, max_length=30)
+    experience_years: float = Field(default=0, ge=0, le=100)
+    experience_level: Literal["entry", "mid", "senior", "lead", "executive"]
+    relevant_domains: list[str] = Field(default_factory=list, max_length=50)
+    professional_strengths: list[str] = Field(default_factory=list, max_length=50)
+    missing_or_inconsistent: list[str] = Field(default_factory=list, max_length=100)
+    evidence_references: list[EvidenceReference] = Field(
+        default_factory=list,
+        max_length=200,
+    )
+
+
+class ATSRequirement(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    requirement: str = Field(min_length=1, max_length=300)
+    required: bool
+    matched: bool
+    evidence_references: list[EvidenceReference] = Field(
+        default_factory=list,
+        max_length=20,
+    )
+
+
+class ATSAnalysis(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    target_role: str = Field(min_length=1, max_length=300)
+    required_skills: list[str] = Field(default_factory=list, max_length=100)
+    preferred_skills: list[str] = Field(default_factory=list, max_length=100)
+    keywords: list[str] = Field(default_factory=list, max_length=300)
+    matched_requirements: list[ATSRequirement] = Field(
+        default_factory=list,
+        max_length=300,
+    )
+    missing_requirements: list[ATSRequirement] = Field(
+        default_factory=list,
+        max_length=300,
+    )
+    strengths: list[str] = Field(default_factory=list, max_length=100)
+    tailoring_recommendations: list[str] = Field(default_factory=list, max_length=100)
+    alignment_score: float = Field(ge=0, le=100)
+    score_explanation: str = Field(max_length=3000)
+
+
+class FactualIssue(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    severity: Literal["blocking", "warning"]
+    code: str = Field(min_length=1, max_length=100)
+    message: str = Field(min_length=1, max_length=1000)
+    evidence_references: list[EvidenceReference] = Field(
+        default_factory=list,
+        max_length=20,
+    )
+
+
+class ReviewResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    approved: bool
+    quality_assessment: Literal["excellent", "good", "acceptable", "needs_revision"]
+    factual_issues: list[FactualIssue] = Field(default_factory=list, max_length=100)
+    formatting_issues: list[str] = Field(default_factory=list, max_length=100)
+    revision_instructions: list[str] = Field(default_factory=list, max_length=100)
+    evidence_references: list[EvidenceReference] = Field(
+        default_factory=list,
+        max_length=200,
+    )
+    remaining_limitations: list[str] = Field(default_factory=list, max_length=100)

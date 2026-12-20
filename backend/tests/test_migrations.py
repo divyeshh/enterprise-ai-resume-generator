@@ -52,6 +52,42 @@ def test_phase3_migration_downgrade_and_reupgrade(
     config.set_main_option("sqlalchemy.url", migration_database_url)
     command.upgrade(config, "head")
 
+
+def test_phase5_migration_adds_generation_tracking(
+    migration_database_url: str,
+) -> None:
+    config = Config("alembic.ini")
+    config.set_main_option("sqlalchemy.url", migration_database_url)
+    command.upgrade(config, "head")
+
+    engine = create_engine(migration_database_url)
+    inspector = inspect(engine)
+    columns = {column["name"] for column in inspector.get_columns("resumes")}
+    assert {
+        "current_stage",
+        "execution_metadata",
+        "generation_started_at",
+        "generation_completed_at",
+    }.issubset(columns)
+    engine.dispose()
+
+
+def test_phase5_duplicate_active_index_migration(
+    migration_database_url: str,
+) -> None:
+    config = Config("alembic.ini")
+    config.set_main_option("sqlalchemy.url", migration_database_url)
+    command.upgrade(config, "head")
+
+    engine = create_engine(migration_database_url)
+    inspector = inspect(engine)
+    indexes = {
+        index["name"]
+        for index in inspector.get_indexes("resumes")
+    }
+    assert "ux_resumes_active_generation" in indexes
+    engine.dispose()
+
     engine = create_engine(migration_database_url)
     assert "resumes" in inspect(engine).get_table_names()
 

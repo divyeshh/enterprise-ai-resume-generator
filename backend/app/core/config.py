@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     """Environment-based application settings."""
 
     app_name: str = "ResumeForge AI"
-    app_version: str = "0.4.0"
+    app_version: str = "0.5.0"
     environment: str = "development"
     debug: bool = False
     database_url: str = f"sqlite:///{PROJECT_ROOT / 'data' / 'resumeforge.db'}"
@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     llm_max_retries: int = 2
     llm_max_concurrent_requests: int = 1
     llm_keep_alive: str = "10m"
+    generation_max_revisions: int = 2
+    generation_llm_call_budget: int = 12
+    generation_deadline_seconds: float = 600
+    generation_max_outstanding_jobs: int = 3
 
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
@@ -49,6 +53,16 @@ class Settings(BaseSettings):
             raise ValueError("LLM_MAX_CONCURRENT_REQUESTS must be at least 1")
         if not 128 <= self.llm_max_output_tokens <= 8192:
             raise ValueError("LLM_MAX_OUTPUT_TOKENS must be between 128 and 8192")
+        if not 0 <= self.generation_max_revisions <= 2:
+            raise ValueError("GENERATION_MAX_REVISIONS must be between 0 and 2")
+        if not 4 <= self.generation_llm_call_budget <= 30:
+            raise ValueError("GENERATION_LLM_CALL_BUDGET must be between 4 and 30")
+        if not 30 <= self.generation_deadline_seconds <= 3600:
+            raise ValueError(
+                "GENERATION_DEADLINE_SECONDS must be between 30 and 3600"
+            )
+        if not 1 <= self.generation_max_outstanding_jobs <= 20:
+            raise ValueError("GENERATION_MAX_OUTSTANDING_JOBS must be between 1 and 20")
         if self.environment.lower() in {"production", "prod"}:
             if self.jwt_secret == "development-only-change-before-production":
                 raise ValueError("JWT_SECRET must be changed in production")

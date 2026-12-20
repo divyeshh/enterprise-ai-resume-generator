@@ -1,5 +1,6 @@
 
 from app.core.security import hash_password
+from app.models.domain import ResumeGenerationStatus
 from app.models.user import User, UserRole
 from app.services.resume_persistence import (
     create_resume_generation_record,
@@ -287,7 +288,7 @@ def test_profile_job_resume_ownership_and_delete_conflict(
     update_resume_status(
         session,
         resume_id=resume.id,
-        status=resume.generation_status,
+        status=ResumeGenerationStatus.COMPLETED,
         resume_json={"schema_version": "1.0"},
     )
     assert client.get(

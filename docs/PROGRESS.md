@@ -2,9 +2,35 @@
 
 ## Current phase
 
-**Phase 4 — Local LLM Provider and Structured AI Output**
+**Phase 5 — Four-Agent LangGraph Resume Generation**
 
 Status: Complete
+
+## Phase 5 completed features
+
+- Added LangGraph 0.6 orchestration.
+- Added typed Profile Analyzer, ATS Optimizer, Resume Writer and Reviewer agents.
+- Added deterministic experience merging and ATS alignment scoring.
+- Added conditional review/revision routing with two revisions.
+- Added snapshot-based generation persistence and in-process bounded executor.
+- Added `POST /api/v1/resumes/generate`.
+- Added active-generation deletion protection.
+- Added synthetic live end-to-end demonstration script.
+
+## Phase 5 test results
+
+- Normal test command: `python -m pytest -q` from `backend/`
+- Result: `44 passed, 1 skipped`
+- Ruff command: `python -m ruff check app tests scripts`
+- Result: `All checks passed`
+- LangGraph: successful and revision-limit execution tests passed.
+- Real Ollama end-to-end result: reached `needs_review` after two revisions.
+- Real total generation duration: approximately 452 seconds.
+- Real agent calls: 6 total — two profile/writer/reviewer cycles.
+- Real agent durations: Profile 43.141s, ATS 71.609s, Writer 142.188s, Reviewer 45.578s, Revision Writer 123.922s, Revision Reviewer 25.672s.
+- Real token totals: 442/233, 877/331, 1010/659, 1206/191, 1182/614, 1170/132 input/output across calls.
+- Provider/model: Ollama `qwen2.5:7b`.
+- Context: 4096 tokens, output: 1024 tokens, deadline: 600 seconds.
 
 ## Phase 4 completed features
 

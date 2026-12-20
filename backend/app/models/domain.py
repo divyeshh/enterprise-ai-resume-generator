@@ -39,12 +39,10 @@ class CandidateProfile(Base):
         default=utc_now,
         onupdate=utc_now,
     )
-
     resumes: Mapped[list["Resume"]] = relationship(
         back_populates="candidate_profile",
         passive_deletes=True,
     )
-
     __table_args__ = (
         Index("ix_candidate_profiles_user_created", "user_id", "created_at"),
     )
@@ -82,12 +80,10 @@ class JobDescription(Base):
         default=utc_now,
         onupdate=utc_now,
     )
-
     resumes: Mapped[list["Resume"]] = relationship(
         back_populates="job_description",
         passive_deletes=True,
     )
-
     __table_args__ = (
         Index("ix_job_descriptions_user_created", "user_id", "created_at"),
     )
@@ -129,11 +125,7 @@ class Resume(Base):
     )
     title: Mapped[str] = mapped_column(String(300), nullable=False)
     generation_status: Mapped[ResumeGenerationStatus] = mapped_column(
-        Enum(
-            ResumeGenerationStatus,
-            native_enum=False,
-            validate_strings=True,
-        ),
+        Enum(ResumeGenerationStatus, native_enum=False, validate_strings=True),
         nullable=False,
         default=ResumeGenerationStatus.PENDING,
         index=True,
@@ -144,6 +136,16 @@ class Resume(Base):
     failure_info: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     profile_snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)
     job_snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)
+    current_stage: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    execution_metadata: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    generation_started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    generation_completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -155,14 +157,8 @@ class Resume(Base):
         default=utc_now,
         onupdate=utc_now,
     )
-
-    candidate_profile: Mapped[CandidateProfile] = relationship(
-        back_populates="resumes",
-    )
-    job_description: Mapped[JobDescription] = relationship(
-        back_populates="resumes",
-    )
-
+    candidate_profile: Mapped[CandidateProfile] = relationship(back_populates="resumes")
+    job_description: Mapped[JobDescription] = relationship(back_populates="resumes")
     __table_args__ = (
         Index("ix_resumes_user_status", "user_id", "generation_status"),
         Index("ix_resumes_user_created", "user_id", "created_at"),

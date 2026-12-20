@@ -1,0 +1,49 @@
+import json
+import time
+
+from app.agents.base import BaseAgent
+from app.agents.inputs import ProfileAnalyzerInput
+from app.agents.prompts import PROFILE_SYSTEM
+from app.agents.schemas import AgentExecutionMetadata, ProfileAnalysis
+from app.llm.schemas import StructuredRequest
+from app.services.evidence import calculate_experience_years
+
+
+class ProfileAnalyzerAgent(BaseAgent[ProfileAnalyzerInput, ProfileAnalysis]):
+    name = "profile_analyzer"
+
+    async def execute(
+        self,
+        input_data: ProfileAnalyzerInput,
+        correlation_id: str,
+    ) -> tuple[ProfileAnalysis, AgentExecutionMetadata]:
+        profile = input_data.profile
+        employment = profile.get("employment", [])
+        experience_years = calculate_experience_years(employment)
+        compact = {
+            "technical_skills": profile.get("technical_skills", {}),
+            "employment": employment,
+            "education": profile.get("education", []),
+            "projects": profile.get("projects", []),
+            "certifications": profile.get("certifications", []),
+            "achievements": profile.get("achievements", []),
+            "languages": profile.get("languages", []),
+            "deterministic_experience_years": experience_years,
+        }
+        started = time.monotonic()
+        response = await self.provider.generate_structured(
+            StructuredRequest(
+                system_prompt=PROFILE_SYSTEM,
+                user_prompt=json.dumps(compact, ensure_ascii=False),
+                output_model=ProfileAnalysis,
+                correlation_id=correlation_id,
+            )
+        )
+        return response.value, AgentExecutionMetadata(
+            agent=self.name,
+            provider=response.provider,
+            model=response.model,
+            duration_seconds=response.duration_seconds or time.monotonic() - started,
+            input_tokens=response.input_tokens,
+            output_tokens=response.output_tokens,
+        )

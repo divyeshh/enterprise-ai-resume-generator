@@ -18,6 +18,10 @@
 - Candidate profiles, job descriptions and resumes are filtered by authenticated user ID.
 - Public profile and job payloads cannot set ownership or internal resume status.
 - Source snapshots are used to preserve resume reproducibility.
+- Public generation accepts only owned profile/job IDs and optional resume title.
+- Prompt text, generated documents and candidate data are not logged.
+- The graph uses two maximum writer revisions and a bounded inference-call budget.
+- LangGraph state does not contain passwords or JWT values.
 - Ollama prompts and response metadata are never logged with candidate content.
 - Mock inference is allowed only through explicit `LLM_PROVIDER=mock` configuration or test injection.
 - Public APIs do not accept Ollama URLs, models or arbitrary generation prompts.

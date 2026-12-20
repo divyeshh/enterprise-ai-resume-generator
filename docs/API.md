@@ -26,6 +26,7 @@
 | GET | `/api/v1/resumes` | List owned resume records |
 | GET | `/api/v1/resumes/{resume_id}` | Retrieve an owned resume record |
 | DELETE | `/api/v1/resumes/{resume_id}` | Delete an owned resume record |
+| POST | `/api/v1/resumes/generate` | Accept an owned profile/job and start bounded generation |
 
 ## Windows PowerShell examples
 

@@ -19,6 +19,7 @@ from app.core.middleware import CorrelationAndSecurityMiddleware
 from app.llm.base import LLMProvider
 from app.llm.exceptions import LLMError
 from app.llm.factory import create_llm_provider, get_llm_provider
+from app.orchestration.executor import GenerationExecutor
 
 
 def create_app() -> FastAPI:
@@ -32,7 +33,11 @@ def create_app() -> FastAPI:
         if provider is None:
             provider = create_llm_provider(settings)
             app.state.llm_provider = provider
+        executor = GenerationExecutor(provider, settings)
+        app.state.generation_executor = executor
+        await executor.recover_interrupted()
         yield
+        await executor.shutdown()
         if owns_provider:
             await provider.close()
 
