@@ -20,6 +20,7 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
             "candidate_profile": input_data.profile,
             "job_description": input_data.job_description,
             "resume_document": input_data.resume_document,
+            "retrieved_guidance": input_data.retrieved_guidance or {},
         }
         started = time.monotonic()
         response = await self.provider.generate_structured(

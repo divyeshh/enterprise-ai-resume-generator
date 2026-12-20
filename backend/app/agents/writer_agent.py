@@ -34,6 +34,7 @@ class ResumeWriterAgent(BaseAgent[ResumeWriterInput, ResumeDocument]):
             "profile_analysis": input_data.profile_analysis,
             "ats_analysis": input_data.ats_analysis,
             "reviewer_feedback": input_data.reviewer_feedback,
+            "retrieved_guidance": input_data.retrieved_guidance or {},
         }
         started = time.monotonic()
         response = await self.provider.generate_structured(

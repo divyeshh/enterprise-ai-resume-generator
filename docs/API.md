@@ -7,6 +7,7 @@
 | GET | `/` | Application name, version and status |
 | GET | `/api/v1/health` | Health status |
 | GET | `/api/v1/health/llm` | Report configured Ollama/mock readiness |
+| GET | `/api/v1/health/rag` | Report RAG, embedding and vector-store readiness |
 | POST | `/api/v1/auth/register` | Create an unapproved standard user |
 | POST | `/api/v1/auth/login` | Obtain a bearer token |
 | GET | `/api/v1/auth/me` | Return the authenticated user |

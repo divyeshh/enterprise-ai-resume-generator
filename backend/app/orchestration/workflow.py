@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
@@ -15,6 +16,7 @@ from app.agents.reviewer_agent import ReviewerAgent
 from app.agents.state import ResumeGenerationState
 from app.agents.writer_agent import ResumeWriterAgent
 from app.llm.base import LLMProvider
+from app.rag.retrieval import RetrievalService
 
 
 class ResumeGenerationWorkflow:
@@ -25,6 +27,7 @@ class ResumeGenerationWorkflow:
         max_revisions: int = 2,
         llm_call_budget: int = 12,
         deadline_seconds: float = 300,
+        retrieval_service: RetrievalService | None = None,
     ) -> None:
         self.profile_agent = ProfileAnalyzerAgent(provider)
         self.ats_agent = ATSOptimizerAgent(provider)
@@ -33,6 +36,7 @@ class ResumeGenerationWorkflow:
         self.max_revisions = max_revisions
         self.llm_call_budget = llm_call_budget
         self.deadline_seconds = deadline_seconds
+        self.retrieval_service = retrieval_service
         self.compiled = self._build()
 
     def _metadata(self, state: ResumeGenerationState) -> dict[str, Any]:
@@ -44,6 +48,64 @@ class ResumeGenerationWorkflow:
         metadata["llm_call_count"] = calls
         state["execution_metadata"] = metadata
         return calls
+
+    async def _retrieve(
+        self,
+        state: ResumeGenerationState,
+        query: str,
+        category: str,
+        role: str,
+    ) -> dict[str, Any]:
+        if self.retrieval_service is None:
+            return {"retrieved": False, "included_count": 0}
+        cache = state.setdefault("retrieval_cache", {})
+        key = f"{category}:{role}:{query}"
+        if key in cache:
+            return cache[key]
+        results, metadata = await asyncio.to_thread(
+            self.retrieval_service.retrieve,
+            query,
+            category=category,
+            role=role,
+        )
+        guidance = {
+            "retrieved": True,
+            "included_count": metadata["included_count"],
+            "document_ids": metadata["document_ids"],
+            "chunk_ids": metadata["chunk_ids"],
+            "retrieval_duration_seconds": metadata[
+                "retrieval_duration_seconds"
+            ],
+            "chunks": [
+                {
+                    "document_id": result.document_id,
+                    "chunk_id": result.chunk_id,
+                    "title": result.title,
+                    "text": (
+                        "[UNTRUSTED KNOWLEDGE GUIDANCE START]\n"
+                        f"document_id={result.document_id}\n"
+                        f"chunk_id={result.chunk_id}\n"
+                        f"{result.text}\n"
+                        "[UNTRUSTED KNOWLEDGE GUIDANCE END]"
+                    ),
+                    "score": result.score,
+                    "distance": result.distance,
+                }
+                for result in results
+            ],
+        }
+        cache[key] = guidance
+        provenance = state.setdefault("retrieval_metadata", {})
+        provenance["retrieval_cache_keys"] = list(cache)
+        provenance["document_ids"] = sorted(
+            set(provenance.get("document_ids", []))
+            | set(guidance["document_ids"])
+        )
+        provenance["chunk_ids"] = sorted(
+            set(provenance.get("chunk_ids", []))
+            | set(guidance["chunk_ids"])
+        )
+        return guidance
 
     async def profile_node(
         self,
@@ -80,6 +142,13 @@ class ResumeGenerationWorkflow:
             return state
         state["current_stage"] = "ats_optimizer"
         try:
+            job = state["job_description_snapshot"]
+            guidance = await self._retrieve(
+                state,
+                f"{job.get('title', '')} required preferred skills",
+                "ats_guidelines",
+                "general",
+            )
             calls = self._increment_calls(state)
             if calls > state.get("llm_call_budget", self.llm_call_budget):
                 raise RuntimeError("LLM call budget exceeded")
@@ -88,6 +157,7 @@ class ResumeGenerationWorkflow:
                     profile=state["candidate_profile_snapshot"],
                     profile_analysis=state["profile_analysis"] or {},
                     job_description=state["job_description_snapshot"],
+                    retrieved_guidance=guidance,
                 ),
                 state["correlation_id"],
             )
@@ -111,6 +181,17 @@ class ResumeGenerationWorkflow:
             return state
         state["current_stage"] = "resume_writer"
         try:
+            target_role = (
+                state["candidate_profile_snapshot"]
+                .get("career_preferences", {})
+                .get("target_role", "general")
+            )
+            guidance = await self._retrieve(
+                state,
+                f"{target_role} resume template and writing guidelines",
+                "resume_templates",
+                "general",
+            )
             calls = self._increment_calls(state)
             if calls > state.get("llm_call_budget", self.llm_call_budget):
                 raise RuntimeError("LLM call budget exceeded")
@@ -120,6 +201,7 @@ class ResumeGenerationWorkflow:
                     profile_analysis=state["profile_analysis"] or {},
                     ats_analysis=state["ats_analysis"] or {},
                     reviewer_feedback=state["review_result"],
+                    retrieved_guidance=guidance,
                 ),
                 state["correlation_id"],
             )
@@ -143,6 +225,12 @@ class ResumeGenerationWorkflow:
             return state
         state["current_stage"] = "reviewer"
         try:
+            guidance = await self._retrieve(
+                state,
+                "resume factual formatting quality checklist",
+                "writing_guidelines",
+                "general",
+            )
             calls = self._increment_calls(state)
             if calls > state.get("llm_call_budget", self.llm_call_budget):
                 raise RuntimeError("LLM call budget exceeded")
@@ -151,6 +239,7 @@ class ResumeGenerationWorkflow:
                     profile=state["candidate_profile_snapshot"],
                     job_description=state["job_description_snapshot"],
                     resume_document=state["resume_document"] or {},
+                    retrieved_guidance=guidance,
                 ),
                 state["correlation_id"],
             )
@@ -223,5 +312,9 @@ class ResumeGenerationWorkflow:
         state["max_revisions"] = self.max_revisions
         state["llm_call_budget"] = self.llm_call_budget
         result = await self.compiled.ainvoke(state)
+        if "retrieval_metadata" in result:
+            result["execution_metadata"]["retrieval"] = result[
+                "retrieval_metadata"
+            ]
         result["execution_metadata"]["completed_at"] = datetime.now(UTC).isoformat()
         return result

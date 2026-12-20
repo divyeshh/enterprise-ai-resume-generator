@@ -2,9 +2,45 @@
 
 ## Current phase
 
-**Phase 5 — Four-Agent LangGraph Resume Generation**
+**Phase 6 — Local RAG Knowledge Base and Retrieval**
 
 Status: Complete
+
+## Phase 6 completed features
+
+- Added ChromaDB and Sentence Transformers dependencies.
+- Added 18 synthetic original knowledge documents.
+- Added safe Markdown/text loading and deterministic chunking.
+- Added local CPU MiniLM embeddings and mock embeddings.
+- Added persistent cosine-similarity Chroma storage.
+- Added idempotent ingestion and retrieval provenance.
+- Added ATS, Writer and Reviewer retrieval integration.
+- Added `/api/v1/health/rag`.
+
+## Phase 6 live retrieval results
+
+- Embedding model: `sentence-transformers/all-MiniLM-L6-v2`
+- Embedding dimension: 384
+- Documents: 18
+- Chunks: 55
+- First ingestion duration: 8.422 seconds
+- Repeated ingestion duration: 0.547 seconds
+- Collection fingerprint: `c8f12b3827ce950b2019335905430d21c7ce50ae76cc85de7a381434f4c8e600`
+- Labeled retrieval sample count: 3
+- Hit@3: 1.0
+
+## Phase 5 versus live RAG generation
+
+- Baseline status: `needs_review`
+- Baseline duration: approximately 452 seconds
+- Baseline LLM calls: 6
+- Baseline revisions: 2
+- RAG status: `failed`
+- RAG duration: 900.469 seconds
+- RAG completed revisions: 1
+- RAG provider retries: 1 timeout and 1 schema-validation retry observed in the run logs
+- RAG generation reached the Writer, Reviewer and revision Writer but the 900-second deadline ended before final review.
+- RAG did not improve or complete the sample result. The result is not evidence of general RAG quality.
 
 ## Phase 5 completed features
 

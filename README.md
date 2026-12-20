@@ -2,7 +2,7 @@
 
 ResumeForge AI is a production-style, zero-cost Enterprise AI Resume Generator Agent. It accepts candidate evidence and a target job description, analyzes candidate qualifications, performs explainable ATS-oriented optimization, generates a resume without inventing facts, reviews the result, and prepares structured JSON for PDF and DOCX export.
 
-The repository is currently in **Phase 5**. It includes the FastAPI foundation, SQLite/PostgreSQL-ready SQLAlchemy database, Alembic migrations, Argon2 authentication, candidate/job schemas, structured resume persistence, local Ollama/mock providers, four LLM agents and a LangGraph generation workflow. RAG, MCP, frontend functionality and monitoring are intentionally not implemented yet.
+The repository is currently in **Phase 6**. It includes the FastAPI foundation, SQLite/PostgreSQL-ready SQLAlchemy database, Alembic migrations, Argon2 authentication, candidate/job schemas, structured resume persistence, local Ollama/mock providers, four LLM agents and a LangGraph generation workflow. RAG, MCP, frontend functionality and monitoring are intentionally not implemented yet.
 
 ## Architecture
 
@@ -153,6 +153,35 @@ Remove-Item Env:LIVE_OLLAMA_TEST
 ```
 
 ## Phase 5 resume generation
+
+## Phase 6 RAG setup
+
+Install and verify local RAG dependencies:
+
+```powershell
+Set-Location C:\Users\chdiv\Desktop\LLMaxis\enterprise-ai-resume-generator
+& .\.venv\Scripts\python.exe -m pip install -e ".\backend[test,lint]"
+& .\.venv\Scripts\python.exe -m pip check
+```
+
+Ingest the curated knowledge base with CPU MiniLM embeddings:
+
+```powershell
+Set-Location C:\Users\chdiv\Desktop\LLMaxis\enterprise-ai-resume-generator\backend
+$env:RAG_ENABLED = "true"
+$env:EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+$env:EMBEDDING_DEVICE = "cpu"
+& ..\.venv\Scripts\python.exe -m scripts.rag_ingest
+& ..\.venv\Scripts\python.exe -m scripts.rag_demo
+```
+
+Run opt-in live embedding test:
+
+```powershell
+$env:LIVE_RAG_TEST = "1"
+& ..\.venv\Scripts\python.exe -m pytest tests/test_live_rag.py -m live -q
+Remove-Item Env:LIVE_RAG_TEST
+```
 
 Run migrations and start the backend:
 

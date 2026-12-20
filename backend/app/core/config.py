@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     """Environment-based application settings."""
 
     app_name: str = "ResumeForge AI"
-    app_version: str = "0.5.0"
+    app_version: str = "0.6.0"
     environment: str = "development"
     debug: bool = False
     database_url: str = f"sqlite:///{PROJECT_ROOT / 'data' / 'resumeforge.db'}"
@@ -34,8 +34,18 @@ class Settings(BaseSettings):
     llm_keep_alive: str = "10m"
     generation_max_revisions: int = 2
     generation_llm_call_budget: int = 12
-    generation_deadline_seconds: float = 600
+    generation_deadline_seconds: float = 900
     generation_max_outstanding_jobs: int = 3
+    rag_enabled: bool = False
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_device: str = "cpu"
+    chroma_persist_directory: str = "data/chroma"
+    chroma_collection_name: str = "resume_knowledge"
+    rag_top_k: int = 3
+    rag_relevance_threshold: float = 0.0
+    rag_context_budget: int = 500
+    rag_chunk_size: int = 220
+    rag_chunk_overlap: int = 30
 
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
@@ -63,6 +73,16 @@ class Settings(BaseSettings):
             )
         if not 1 <= self.generation_max_outstanding_jobs <= 20:
             raise ValueError("GENERATION_MAX_OUTSTANDING_JOBS must be between 1 and 20")
+        if not 1 <= self.rag_top_k <= 20:
+            raise ValueError("RAG_TOP_K must be between 1 and 20")
+        if not 0 <= self.rag_relevance_threshold <= 1:
+            raise ValueError("RAG_RELEVANCE_THRESHOLD must be between 0 and 1")
+        if not 100 <= self.rag_context_budget <= 2000:
+            raise ValueError("RAG_CONTEXT_BUDGET must be between 100 and 2000")
+        if not 100 <= self.rag_chunk_size <= 500:
+            raise ValueError("RAG_CHUNK_SIZE must be between 100 and 500")
+        if not 0 <= self.rag_chunk_overlap < self.rag_chunk_size:
+            raise ValueError("RAG_CHUNK_OVERLAP must be valid")
         if self.environment.lower() in {"production", "prod"}:
             if self.jwt_secret == "development-only-change-before-production":
                 raise ValueError("JWT_SECRET must be changed in production")

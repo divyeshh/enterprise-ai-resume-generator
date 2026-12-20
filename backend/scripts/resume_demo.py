@@ -98,7 +98,7 @@ def main() -> int:
                 return 1
 
             generation_id = generated.json()["generation_id"]
-            for _ in range(660):
+            for _ in range(960):
                 result = client.get(
                     f"/api/v1/resumes/{generation_id}",
                     headers=headers,

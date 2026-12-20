@@ -32,4 +32,5 @@ class ResumeGenerationState(TypedDict, total=False):
     safe_error: dict[str, str] | None
     execution_metadata: GenerationExecutionMetadata
     llm_call_budget: int
+    retrieval_metadata: dict[str, Any] | None
     max_revisions: int

@@ -49,6 +49,21 @@ Phase 3 adds:
 - Internal resume creation and status update services; public clients cannot set internal status or fabricated AI results.
 - Synthetic profile and job examples for Swagger and tests.
 
+## Phase 6 implementation
+
+Phase 6 adds local RAG:
+
+- Original Markdown knowledge documents in `knowledge_base/`.
+- Heading-aware, paragraph-preserving deterministic chunking.
+- Sentence Transformers CPU embeddings using `all-MiniLM-L6-v2`.
+- Persistent ChromaDB storage using cosine distance.
+- Typed retrieval with Top-K, threshold and 500-token context budget.
+- Retrieval provenance in internal generation execution metadata.
+- Supporting retrieval for ATS, Writer and Reviewer only.
+- A safe RAG readiness endpoint.
+
+RAG is optional. If unavailable, generation remains degraded and no retrieval provenance should claim that retrieval occurred.
+
 ## Phase 5 implementation
 
 Phase 5 adds exactly four primary agents:

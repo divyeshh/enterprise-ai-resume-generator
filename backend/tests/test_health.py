@@ -11,7 +11,7 @@ def test_root_returns_application_details() -> None:
     assert response.status_code == 200
     assert response.json() == {
         "name": "ResumeForge AI",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "status": "running",
     }
 

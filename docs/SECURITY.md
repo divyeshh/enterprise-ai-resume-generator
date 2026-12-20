@@ -22,6 +22,9 @@
 - Prompt text, generated documents and candidate data are not logged.
 - The graph uses two maximum writer revisions and a bounded inference-call budget.
 - LangGraph state does not contain passwords or JWT values.
+- Retrieved knowledge is untrusted and is separated from system instructions.
+- Retrieval does not expose candidate or job records from the shared knowledge collection.
+- Public endpoints do not accept unrestricted retrieval or ingestion paths.
 - Ollama prompts and response metadata are never logged with candidate content.
 - Mock inference is allowed only through explicit `LLM_PROVIDER=mock` configuration or test injection.
 - Public APIs do not accept Ollama URLs, models or arbitrary generation prompts.

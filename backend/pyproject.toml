@@ -1,6 +1,6 @@
 [project]
 name = "resumeforge-ai-backend"
-version = "0.5.0"
+version = "0.6.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "anyio>=4.1,<4.10",
@@ -8,6 +8,8 @@ dependencies = [
     "email-validator>=2.2,<3.0",
     "fastapi>=0.115.12,<0.116",
     "langgraph>=0.4,<1.0",
+    "chromadb>=1.0,<2.0",
+    "sentence-transformers>=4.1,<6.0",
     "pwdlib[argon2]>=0.2,<1.0",
     "psycopg[binary]>=3.2,<4.0",
     "PyJWT>=2.10,<3.0",

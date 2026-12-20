@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -20,6 +21,10 @@ from app.llm.base import LLMProvider
 from app.llm.exceptions import LLMError
 from app.llm.factory import create_llm_provider, get_llm_provider
 from app.orchestration.executor import GenerationExecutor
+from app.rag.factory import create_embedding_provider
+from app.rag.loader import discover_documents
+from app.rag.retrieval import RetrievalService
+from app.rag.vector_store import ChromaVectorStore
 
 
 def create_app() -> FastAPI:
@@ -34,6 +39,41 @@ def create_app() -> FastAPI:
             provider = create_llm_provider(settings)
             app.state.llm_provider = provider
         executor = GenerationExecutor(provider, settings)
+        app.state.rag_available = False
+        app.state.rag_document_count = 0
+        app.state.rag_chunk_count = 0
+        app.state.retrieval_service = None
+        if settings.rag_enabled:
+            try:
+                embedding = create_embedding_provider(settings)
+                store = ChromaVectorStore(
+                    persist_directory=settings.chroma_persist_directory,
+                    collection_name=settings.chroma_collection_name,
+                    embedding_provider=embedding,
+                )
+                retrieval = RetrievalService(
+                    store,
+                    top_k=settings.rag_top_k,
+                    relevance_threshold=settings.rag_relevance_threshold,
+                    context_budget_tokens=settings.rag_context_budget,
+                    embedding_model_id=embedding.model_id,
+                    collection_fingerprint=store.collection.name,
+                )
+                app.state.retrieval_service = retrieval
+                app.state.rag_available = True
+                try:
+                    knowledge_root = (
+                        Path(__file__).resolve().parents[2] / "knowledge_base"
+                    )
+                    app.state.rag_document_count = len(
+                        discover_documents(knowledge_root)
+                    )
+                except Exception:
+                    app.state.rag_document_count = 0
+                app.state.rag_chunk_count = store.count()
+            except Exception:
+                app.state.rag_available = False
+        executor.retrieval_service = app.state.retrieval_service
         app.state.generation_executor = executor
         await executor.recover_interrupted()
         yield
@@ -191,6 +231,27 @@ def create_app() -> FastAPI:
             raise HTTPException(
                 status_code=response_status,
                 detail="Configured LLM is not ready",
+            )
+        return payload
+
+    @application.get("/api/v1/health/rag", tags=["Health"])
+    def rag_health() -> dict[str, object]:
+        enabled = settings.rag_enabled
+        available = bool(getattr(application.state, "rag_available", False))
+        ready = enabled and available
+        payload = {
+            "rag_enabled": enabled,
+            "embedding_provider_ready": available,
+            "vector_store_ready": available,
+            "collection_available": available,
+            "document_count": getattr(application.state, "rag_document_count", 0),
+            "chunk_count": getattr(application.state, "rag_chunk_count", 0),
+            "ready": ready,
+        }
+        if enabled and not available:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="RAG is configured but unavailable",
             )
         return payload
 

@@ -21,6 +21,7 @@ class ATSOptimizerAgent(BaseAgent[ATSOptimizerInput, ATSAnalysis]):
             "profile": input_data.profile,
             "profile_analysis": input_data.profile_analysis,
             "job_description": input_data.job_description,
+            "retrieved_guidance": input_data.retrieved_guidance or {},
         }
         started = time.monotonic()
         response = await self.provider.generate_structured(

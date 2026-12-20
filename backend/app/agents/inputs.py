@@ -15,6 +15,7 @@ class ATSOptimizerInput(BaseModel):
     profile: dict[str, Any]
     profile_analysis: dict[str, Any]
     job_description: dict[str, Any]
+    retrieved_guidance: dict[str, Any] | None = None
 
 
 class ResumeWriterInput(BaseModel):
@@ -24,6 +25,7 @@ class ResumeWriterInput(BaseModel):
     profile_analysis: dict[str, Any]
     ats_analysis: dict[str, Any]
     reviewer_feedback: dict[str, Any] | None = None
+    retrieved_guidance: dict[str, Any] | None = None
 
 
 class ReviewerInput(BaseModel):
@@ -32,3 +34,4 @@ class ReviewerInput(BaseModel):
     profile: dict[str, Any]
     job_description: dict[str, Any]
     resume_document: dict[str, Any]
+    retrieved_guidance: dict[str, Any] | None = None

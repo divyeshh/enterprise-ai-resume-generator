@@ -32,6 +32,9 @@ data/
 /models/
 checkpoints/
 .cache/
+chroma/
+chroma_db/
+data/chroma/
 *.gguf
 *.safetensors
 *.onnx

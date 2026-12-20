@@ -12,6 +12,7 @@ from app.db.session import SessionLocal
 from app.llm.base import LLMProvider
 from app.models.domain import Resume, ResumeGenerationStatus
 from app.orchestration.workflow import ResumeGenerationWorkflow
+from app.rag.retrieval import RetrievalService
 
 
 class GenerationExecutor:
@@ -22,6 +23,7 @@ class GenerationExecutor:
     ) -> None:
         self.provider = provider
         self.settings = settings
+        self.retrieval_service: RetrievalService | None = None
         self.instance_id = str(uuid.uuid4())
         self._tasks: dict[str, asyncio.Task] = {}
         self._active_ids: set[str] = set()
@@ -165,6 +167,7 @@ class GenerationExecutor:
                 max_revisions=self.settings.generation_max_revisions,
                 llm_call_budget=self.settings.generation_llm_call_budget,
                 deadline_seconds=self.settings.generation_deadline_seconds,
+                retrieval_service=self.retrieval_service,
             )
             state = {
                 "generation_id": resume_id,
