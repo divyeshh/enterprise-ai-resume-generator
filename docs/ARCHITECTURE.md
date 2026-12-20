@@ -49,6 +49,19 @@ Phase 3 adds:
 - Internal resume creation and status update services; public clients cannot set internal status or fabricated AI results.
 - Synthetic profile and job examples for Swagger and tests.
 
+## Phase 4 implementation
+
+Phase 4 adds:
+
+- Pydantic settings for provider, model, context, timeout, output and concurrency limits.
+- A typed asynchronous `LLMProvider` interface.
+- A real Ollama chat provider using HTTPX and Ollama structured `format` output.
+- A deterministic explicit mock provider.
+- Pydantic structured JSON generation, bounded corrective retries and typed failures.
+- Application-lifecycle provider reuse and cleanup.
+- Safe Ollama readiness reporting.
+- A synthetic local inference demonstration script.
+
 ## Planned components
 
 - `backend/app/api/`: versioned HTTP routes.

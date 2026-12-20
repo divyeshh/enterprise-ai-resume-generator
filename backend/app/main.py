@@ -1,4 +1,7 @@
-from fastapi import FastAPI, HTTPException, Request
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -13,12 +16,26 @@ from app.api.v1.resumes import router as resumes_router
 from app.core.audit import audit_logger
 from app.core.config import get_settings
 from app.core.middleware import CorrelationAndSecurityMiddleware
+from app.llm.base import LLMProvider
+from app.llm.exceptions import LLMError
+from app.llm.factory import create_llm_provider, get_llm_provider
 
 
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
 
     settings = get_settings()
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        provider = getattr(app.state, "llm_provider", None)
+        owns_provider = provider is None
+        if provider is None:
+            provider = create_llm_provider(settings)
+            app.state.llm_provider = provider
+        yield
+        if owns_provider:
+            await provider.close()
+
     application = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
@@ -27,6 +44,7 @@ def create_app() -> FastAPI:
         redoc_url="/redoc",
         openapi_url="/openapi.json",
         debug=settings.debug,
+        lifespan=lifespan,
     )
     application.add_middleware(CorrelationAndSecurityMiddleware)
     application.add_middleware(
@@ -131,6 +149,45 @@ def create_app() -> FastAPI:
             "status": "healthy",
             "application": settings.app_name,
         }
+
+    @application.get("/api/v1/health/llm", tags=["Health"])
+    async def llm_health(
+        provider: LLMProvider = Depends(get_llm_provider),
+    ) -> dict[str, object]:
+        try:
+            provider_available = await provider.provider_available()
+            model_available = (
+                await provider.model_available()
+                if provider_available
+                else False
+            )
+        except LLMError:
+            provider_available = False
+            model_available = False
+
+        ready = provider_available and model_available
+        response_status = (
+            status.HTTP_200_OK
+            if ready
+            else status.HTTP_503_SERVICE_UNAVAILABLE
+        )
+        payload = {
+            "configured_provider": getattr(
+                provider,
+                "provider_name",
+                settings.llm_provider,
+            ),
+            "configured_model": getattr(provider, "model", settings.llm_model),
+            "provider_available": provider_available,
+            "model_available": model_available,
+            "ready": ready,
+        }
+        if not ready:
+            raise HTTPException(
+                status_code=response_status,
+                detail="Configured LLM is not ready",
+            )
+        return payload
 
     return application
 

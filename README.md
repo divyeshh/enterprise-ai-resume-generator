@@ -2,7 +2,7 @@
 
 ResumeForge AI is a production-style, zero-cost Enterprise AI Resume Generator Agent. It accepts candidate evidence and a target job description, analyzes candidate qualifications, performs explainable ATS-oriented optimization, generates a resume without inventing facts, reviews the result, and prepares structured JSON for PDF and DOCX export.
 
-The repository is currently in **Phase 3**. It includes the FastAPI foundation, SQLite/PostgreSQL-ready SQLAlchemy database, Alembic migrations, Argon2 authentication, candidate and job-description schemas/APIs, and the structured resume persistence foundation. LLM agents, RAG, MCP, frontend functionality and monitoring are intentionally not implemented yet.
+The repository is currently in **Phase 4**. It includes the FastAPI foundation, SQLite/PostgreSQL-ready SQLAlchemy database, Alembic migrations, Argon2 authentication, candidate and job-description schemas/APIs, structured resume persistence, and a local Ollama provider with deterministic mock testing. LLM agents, LangGraph, RAG, MCP, frontend functionality and monitoring are intentionally not implemented yet.
 
 ## Architecture
 
@@ -113,7 +113,44 @@ Set-Location backend
 & ..\.venv\Scripts\python.exe -m ruff check app tests
 ```
 
-Phase 3 currently has 28 passing tests and Ruff lint configuration.
+Phase 4 currently includes 39 normal tests plus an opt-in live Ollama test.
+
+## Local Ollama setup
+
+Install Ollama separately, then verify the runtime:
+
+```powershell
+ollama list
+Invoke-RestMethod -Uri "http://localhost:11434/api/tags"
+```
+
+Pulling or switching models is a manual choice. The default Phase 4 model is `qwen2.5:7b`; the smaller fallback is `qwen2.5:3b`.
+
+```powershell
+ollama pull qwen2.5:7b
+```
+
+Switch to the smaller model by setting only the environment variable:
+
+```powershell
+$env:LLM_PROVIDER = "ollama"
+$env:LLM_MODEL = "qwen2.5:3b"
+```
+
+Run the real local inference demonstration:
+
+```powershell
+Set-Location backend
+& ..\.venv\Scripts\python.exe -m scripts.llm_demo
+```
+
+Run the opt-in live pytest check:
+
+```powershell
+$env:LIVE_OLLAMA_TEST = "1"
+& ..\.venv\Scripts\python.exe -m pytest tests/test_live_ollama.py -m live -q
+Remove-Item Env:LIVE_OLLAMA_TEST
+```
 
 ## Configuration
 

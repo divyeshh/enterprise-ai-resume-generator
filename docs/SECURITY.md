@@ -18,6 +18,9 @@
 - Candidate profiles, job descriptions and resumes are filtered by authenticated user ID.
 - Public profile and job payloads cannot set ownership or internal resume status.
 - Source snapshots are used to preserve resume reproducibility.
+- Ollama prompts and response metadata are never logged with candidate content.
+- Mock inference is allowed only through explicit `LLM_PROVIDER=mock` configuration or test injection.
+- Public APIs do not accept Ollama URLs, models or arbitrary generation prompts.
 
 ## Structured audit events
 

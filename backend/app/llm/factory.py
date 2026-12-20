@@ -1,0 +1,18 @@
+from fastapi import Request
+
+from app.core.config import Settings
+from app.llm.base import LLMProvider
+from app.llm.mock_provider import MockLLMProvider
+from app.llm.ollama_provider import OllamaProvider
+
+
+def create_llm_provider(settings: Settings) -> LLMProvider:
+    if settings.llm_provider == "mock":
+        return MockLLMProvider(model="mock-model")
+    if settings.llm_provider == "ollama":
+        return OllamaProvider(settings)
+    raise ValueError("Unsupported LLM provider")
+
+
+def get_llm_provider(request: Request) -> LLMProvider:
+    return request.app.state.llm_provider

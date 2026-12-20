@@ -2,9 +2,21 @@
 
 ## Current phase
 
-**Phase 3 — Candidate Profiles, Job Descriptions and Structured Resume Schemas**
+**Phase 4 — Local LLM Provider and Structured AI Output**
 
 Status: Complete
+
+## Phase 4 completed features
+
+- Added environment-validated Ollama/mock provider configuration.
+- Added typed provider, request, response and exception abstractions.
+- Added asynchronous Ollama chat integration with structured JSON schema output.
+- Added bounded retries, context-budget checks and concurrency limiting.
+- Added explicit mock provider for deterministic tests.
+- Added application lifecycle provider reuse and cleanup.
+- Added `/api/v1/health/llm`.
+- Added real local inference demonstration script.
+- Added opt-in live Ollama pytest coverage.
 
 ## Phase 3 completed features
 
@@ -47,6 +59,16 @@ Status: Complete
 - Administrator smoke test: first administrator creation was successful and a second run was idempotent.
 - Live verification: health, login, `/me` and administrator user listing succeeded.
 
+## Phase 4 test results
+
+- Normal test command: `python -m pytest -q` from `backend/`
+- Result: `39 passed, 1 skipped`
+- Ruff command: `python -m ruff check app tests scripts`
+- Result: `All checks passed`
+- Live Ollama tags: `qwen2.5:7b` was available.
+- Live text generation: passed in 12.781 seconds with 33 input and 32 output tokens.
+- Live structured extraction: passed in 11.844 seconds with 60 input and 43 output tokens.
+
 ## Technical decisions
 
 - Python 3.12 is the supported runtime.
@@ -67,14 +89,13 @@ Status: Complete
 
 ## Remaining phases
 
-1. Mock and configurable Ollama/OpenAI/Gemini LLM providers.
-2. LangGraph orchestrator.
-3. Profile Analyzer, ATS Optimization, Resume Writer and Reviewer agents.
-4. Resume guidelines and RAG with ChromaDB and Sentence Transformers.
-5. PDF and DOCX export plus the real MCP server.
-6. React, TypeScript and Tailwind frontend.
-7. Docker Compose, monitoring, CI/CD and deployment documentation.
-8. Expanded end-to-end tests.
+1. LangGraph orchestrator.
+2. Profile Analyzer, ATS Optimization, Resume Writer and Reviewer agents.
+3. Resume guidelines and RAG with ChromaDB and Sentence Transformers.
+4. PDF and DOCX export plus the real MCP server.
+5. React, TypeScript and Tailwind frontend.
+6. Docker Compose, monitoring, CI/CD and deployment documentation.
+7. Expanded end-to-end tests.
 
 ## Known issues
 

@@ -11,14 +11,23 @@ from app.core.config import get_settings
 from app.core.middleware import rate_limiter
 from app.db.base import Base
 from app.db.session import get_db
+from app.llm.mock_provider import MockLLMProvider
 from app.main import app
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
 
 
 @pytest.fixture(autouse=True)
 def isolated_environment() -> Iterator[None]:
+    os.environ["LLM_PROVIDER"] = "mock"
     rate_limiter._hits.clear()
     get_settings.cache_clear()
+    app.state.llm_provider = MockLLMProvider(model="mock-model")
     yield
+    os.environ.pop("LLM_PROVIDER", None)
     rate_limiter._hits.clear()
     get_settings.cache_clear()
 

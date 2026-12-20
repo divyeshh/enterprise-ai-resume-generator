@@ -6,6 +6,7 @@
 |---|---|---|
 | GET | `/` | Application name, version and status |
 | GET | `/api/v1/health` | Health status |
+| GET | `/api/v1/health/llm` | Report configured Ollama/mock readiness |
 | POST | `/api/v1/auth/register` | Create an unapproved standard user |
 | POST | `/api/v1/auth/login` | Obtain a bearer token |
 | GET | `/api/v1/auth/me` | Return the authenticated user |
@@ -74,3 +75,11 @@ Synthetic Swagger examples are available in:
 Profile and job resources are owned by the authenticated user. Client-supplied user IDs are not accepted. Cross-user profile, job and resume IDs return 404 to reduce resource enumeration.
 
 Profiles and job descriptions cannot be deleted while referenced by a resume. The API returns 409 Conflict in that case. This preserves source reproducibility snapshots stored on each resume.
+
+## Phase 4 local LLM health
+
+```powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/health/llm"
+```
+
+The endpoint reports provider/model readiness and returns 503 if the configured Ollama server or model is unavailable. It does not expose the configured base URL.

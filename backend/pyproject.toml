@@ -1,7 +1,6 @@
 [project]
 name = "resumeforge-ai-backend"
-version = "0.3.0"
-description = "Phase 3 candidate profile and resume schema backend"
+version = "0.4.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "anyio>=4.1,<4.10",
@@ -29,6 +28,9 @@ lint = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+    "live: opt-in tests that require a running local Ollama server",
+]
 
 [tool.ruff]
 target-version = "py312"
