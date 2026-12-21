@@ -2,7 +2,7 @@
 
 ResumeForge AI is a production-style, zero-cost Enterprise AI Resume Generator Agent. It accepts candidate evidence and a target job description, analyzes candidate qualifications, performs explainable ATS-oriented optimization, generates a resume without inventing facts, reviews the result, and prepares structured JSON for PDF and DOCX export.
 
-The repository is currently in **Phase 6**. It includes the FastAPI foundation, SQLite/PostgreSQL-ready SQLAlchemy database, Alembic migrations, Argon2 authentication, candidate/job schemas, structured resume persistence, local Ollama/mock providers, four LLM agents and a LangGraph generation workflow. RAG, MCP, frontend functionality and monitoring are intentionally not implemented yet.
+The repository is currently in **Phase 7**. It includes FastAPI, persistence, authentication, candidate/job/resume schemas, Ollama/mock providers, four LangGraph agents, local RAG and real MCP PDF/DOCX export. React, Docker, Prometheus and Grafana remain for later phases.
 
 ## Architecture
 
@@ -30,7 +30,7 @@ enterprise-ai-resume-generator/
 │   │   └── core/
 │   └── tests/
 ├── frontend/                # React interface — future phase
-├── mcp-server/              # MCP document tools — future phase
+├── mcp_server/              # Official MCP stdio server and document tools
 ├── knowledge-base/          # Curated RAG documents — future phase
 ├── monitoring/              # Prometheus and Grafana — future phase
 ├── docs/                    # Architecture and progress documentation
@@ -113,7 +113,7 @@ Set-Location backend
 & ..\.venv\Scripts\python.exe -m ruff check app tests
 ```
 
-Phase 4 currently includes 39 normal tests plus an opt-in live Ollama test.
+Phase 7 normal tests pass with 59 tests; 2 live tests are skipped without opt-in flags.
 
 ## Local Ollama setup
 
@@ -219,6 +219,34 @@ $env:LLM_MODEL = "qwen2.5:7b"
 Set-Location backend
 & ..\.venv\Scripts\python.exe -m scripts.resume_demo
 ```
+
+## Phase 7 MCP export setup
+
+Run the real MCP fixture demonstration:
+
+```powershell
+Set-Location C:\Users\chdiv\Desktop\LLMaxis\enterprise-ai-resume-generator\backend
+& ..\.venv\Scripts\python.exe -m scripts.mcp_demo
+```
+
+Generated files are written to `generated_documents/` and ignored by Git.
+
+With an authenticated approved user and a completed resume:
+
+```powershell
+$headers = @{ Authorization = "Bearer $token" }
+Invoke-WebRequest `
+    -Uri "http://127.0.0.1:8000/api/v1/resumes/<resume-id>/export/pdf" `
+    -Headers $headers `
+    -OutFile "synthetic_resume.pdf"
+
+Invoke-WebRequest `
+    -Uri "http://127.0.0.1:8000/api/v1/resumes/<resume-id>/export/docx" `
+    -Headers $headers `
+    -OutFile "synthetic_resume.docx"
+```
+
+For `needs_review` records, add `?acknowledge_review=true` only after the user has reviewed the draft.
 
 ## Configuration
 

@@ -17,6 +17,7 @@ from app.api.v1.resumes import router as resumes_router
 from app.core.audit import audit_logger
 from app.core.config import get_settings
 from app.core.middleware import CorrelationAndSecurityMiddleware
+from app.export.mcp_client import MCPClientService, MCPExportError
 from app.llm.base import LLMProvider
 from app.llm.exceptions import LLMError
 from app.llm.factory import create_llm_provider, get_llm_provider
@@ -252,6 +253,41 @@ def create_app() -> FastAPI:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="RAG is configured but unavailable",
+            )
+        return payload
+
+    @application.get("/api/v1/health/mcp", tags=["Health"])
+    async def mcp_health() -> dict[str, object]:
+        if not settings.mcp_enabled:
+            return {
+                "mcp_enabled": False,
+                "server_available": False,
+                "tools_available": [],
+                "ready": False,
+            }
+        client = MCPClientService(
+            timeout_seconds=settings.mcp_timeout_seconds,
+            max_output_bytes=settings.mcp_max_output_bytes,
+        )
+        try:
+            tools = await client.discover_tools()
+        except MCPExportError:
+            tools = []
+        expected = {
+            "generate_resume_pdf",
+            "generate_resume_docx",
+        }
+        available = expected.issubset(set(tools))
+        payload = {
+            "mcp_enabled": True,
+            "server_available": bool(tools),
+            "tools_available": sorted(set(tools).intersection(expected)),
+            "ready": available,
+        }
+        if not available:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="MCP document tools are unavailable",
             )
         return payload
 

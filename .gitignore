@@ -41,6 +41,8 @@ data/chroma/
 *.pt
 *.pth
 *.bin
+generated_documents/
+generated_resumes/
 
 # IDE and operating system
 .vscode/*

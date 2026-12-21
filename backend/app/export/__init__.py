@@ -1,0 +1,1 @@
+"""Resume document export integration."""

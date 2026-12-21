@@ -1,4 +1,6 @@
 
+import json
+
 import pytest
 
 from app.agents.schemas import (
@@ -164,3 +166,32 @@ async def test_langgraph_revision_limit() -> None:
     assert result["generation_status"] == "needs_review"
     assert result["revision_count"] == 2
     assert result["execution_metadata"]["revision_count"] == 2
+
+
+@pytest.mark.anyio
+async def test_writer_failure_preserves_last_valid_draft() -> None:
+    provider = MockLLMProvider(failure=True)
+    workflow = ResumeGenerationWorkflow(provider)
+    state = {
+        "generation_id": "generation-draft",
+        "user_id": "synthetic-user",
+        "correlation_id": "correlation-draft",
+        "candidate_profile_snapshot": PROFILE,
+        "job_description_snapshot": JOB,
+        "profile_analysis": {},
+        "ats_analysis": {},
+        "resume_document": resume_response(),
+        "last_valid_resume_document": json.loads(resume_response()),
+        "review_result": None,
+        "revision_count": 1,
+        "generation_status": "running",
+        "execution_metadata": {
+            "llm_call_count": 3,
+            "retry_count": 0,
+            "revision_count": 1,
+            "completed_revisions": 0,
+        },
+    }
+    result = await workflow.writer_node(state)
+    assert result["generation_status"] == "needs_review"
+    assert result["last_valid_resume_document"]["schema_version"] == "1.0"

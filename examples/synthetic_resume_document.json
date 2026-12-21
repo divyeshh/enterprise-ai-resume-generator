@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0",
+  "contact": {
+    "full_name": "Synthetic Candidate",
+    "email": "synthetic.candidate@example.com",
+    "phone": "+1-555-0100",
+    "location": "Remote, United States",
+    "links": []
+  },
+  "target_role": "Senior Python Engineer",
+  "professional_summary": "Software engineer with synthetic experience building APIs and data applications.",
+  "technical_skills": [
+    {
+      "category": "Languages",
+      "skills": ["Python", "SQL"]
+    },
+    {
+      "category": "Frameworks",
+      "skills": ["FastAPI"]
+    }
+  ],
+  "employment": [
+    {
+      "id": "employment-1",
+      "employer": "Example Software Company",
+      "job_title": "Senior Software Engineer",
+      "location": "Remote",
+      "start_date": "2022-01-01",
+      "end_date": null,
+      "is_current": true,
+      "responsibilities": ["Designed API services for internal business workflows."],
+      "achievements": ["Reduced synthetic service response time through query optimization."],
+      "technologies": ["Python", "FastAPI", "PostgreSQL"]
+    }
+  ],
+  "projects": [
+    {
+      "id": "project-1",
+      "name": "Synthetic Data API",
+      "description": "Built a synthetic REST API for internal analytics.",
+      "business_problem": "Teams needed a consistent local data interface.",
+      "responsibilities": ["Implemented validation, persistence and tests."],
+      "technologies": ["Python", "FastAPI", "SQLite"],
+      "results": ["Delivered an end-to-end synthetic prototype."],
+      "url": "https://example.com/synthetic-data-api"
+    }
+  ],
+  "education": [
+    {
+      "id": "education-1",
+      "institution": "Example Technical University",
+      "degree": "BSc",
+      "field_of_study": "Computer Science",
+      "start_date": "2016-09-01",
+      "end_date": "2020-06-01"
+    }
+  ],
+  "certifications": [],
+  "achievements": [],
+  "additional_sections": {}
+}

@@ -128,6 +128,7 @@ class ResumeGenerationWorkflow:
             all_metadata.append(metadata.model_dump(mode="json"))
         except Exception as exc:
             state["generation_status"] = "failed"
+            state["current_stage"] = "failed"
             state["safe_error"] = {
                 "code": exc.__class__.__name__,
                 "message": "Profile analysis could not be completed.",
@@ -167,6 +168,7 @@ class ResumeGenerationWorkflow:
             )
         except Exception as exc:
             state["generation_status"] = "failed"
+            state["current_stage"] = "failed"
             state["safe_error"] = {
                 "code": exc.__class__.__name__,
                 "message": "ATS analysis could not be completed.",
@@ -206,11 +208,21 @@ class ResumeGenerationWorkflow:
                 state["correlation_id"],
             )
             state["resume_document"] = result.model_dump(mode="json")
+            state["last_valid_resume_document"] = result.model_dump(mode="json")
+            if state.get("revision_count", 0) > 0:
+                state["execution_metadata"]["completed_revisions"] = int(
+                    state.get("revision_count", 0)
+                )
             state["execution_metadata"].setdefault("agent_metadata", []).append(
                 metadata.model_dump(mode="json")
             )
         except Exception as exc:
-            state["generation_status"] = "failed"
+            if state.get("last_valid_resume_document"):
+                state["generation_status"] = "needs_review"
+                state["current_stage"] = "needs_review"
+            else:
+                state["generation_status"] = "failed"
+                state["current_stage"] = "failed"
             state["safe_error"] = {
                 "code": exc.__class__.__name__,
                 "message": "Resume generation could not be completed.",
@@ -301,11 +313,13 @@ class ResumeGenerationWorkflow:
         state.setdefault("ats_analysis", None)
         state.setdefault("resume_document", None)
         state.setdefault("review_result", None)
+        state.setdefault("last_valid_resume_document", None)
         state.setdefault("safe_error", None)
         state.setdefault("execution_metadata", {})
         state["execution_metadata"].setdefault("llm_call_count", 0)
         state["execution_metadata"].setdefault("retry_count", 0)
         state["execution_metadata"].setdefault("revision_count", 0)
+        state["execution_metadata"].setdefault("completed_revisions", 0)
         state["execution_metadata"]["started_at"] = now
         state["generation_status"] = "running"
         state["revision_count"] = 0

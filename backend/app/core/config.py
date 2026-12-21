@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     """Environment-based application settings."""
 
     app_name: str = "ResumeForge AI"
-    app_version: str = "0.6.0"
+    app_version: str = "0.7.0"
     environment: str = "development"
     debug: bool = False
     database_url: str = f"sqlite:///{PROJECT_ROOT / 'data' / 'resumeforge.db'}"
@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     generation_llm_call_budget: int = 12
     generation_deadline_seconds: float = 900
     generation_max_outstanding_jobs: int = 3
+    mcp_enabled: bool = True
+    mcp_timeout_seconds: float = 30.0
+    mcp_max_output_bytes: int = 10 * 1024 * 1024
     rag_enabled: bool = False
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     embedding_device: str = "cpu"

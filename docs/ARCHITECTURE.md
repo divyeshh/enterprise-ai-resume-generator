@@ -75,6 +75,20 @@ Phase 5 adds exactly four primary agents:
 
 LangGraph connects these nodes with conditional writer/reviewer routing and a two-revision limit. Generation state contains snapshots, typed analyses, status, safe errors and execution metadata. The in-process executor has a bounded queue, deadline and call budget. Active generations cannot be deleted.
 
+## Phase 7 implementation
+
+Phase 7 adds:
+
+- Official MCP SDK stdio server under `mcp_server/`.
+- Real `generate_resume_pdf` and `generate_resume_docx` tools.
+- Shared ReportLab/python-docx rendering logic.
+- Typed export requests and bounded base64 MCP responses.
+- FastAPI MCP client discovery and invocation.
+- Authenticated ownership-controlled PDF/DOCX export routes.
+- Explicit `needs_review` acknowledgment.
+- No-store private document responses.
+- Safe export logging and MCP health reporting.
+
 ## ATS score formula
 
 The internal alignment heuristic uses 70 percent for required skills and 30 percent for preferred skills. The final score is from 0 to 100 and is not an employer ATS score or hiring probability.

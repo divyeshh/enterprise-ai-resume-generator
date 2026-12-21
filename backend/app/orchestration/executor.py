@@ -156,6 +156,7 @@ class GenerationExecutor:
                     "llm_call_count": 0,
                     "retry_count": 0,
                     "revision_count": 0,
+                    "completed_revisions": 0,
                 }
                 db.commit()
                 user_id = resume.user_id
@@ -195,15 +196,20 @@ class GenerationExecutor:
                     timeout=self.settings.generation_deadline_seconds,
                 )
             except asyncio.TimeoutError:
+                last_valid = state.get("last_valid_resume_document")
+                status = "needs_review" if last_valid else "failed"
                 result = {
-                    "generation_status": "failed",
+                    "generation_status": status,
                     "safe_error": {
                         "code": "generation_deadline_exceeded",
                         "message": (
                             "Resume generation exceeded the configured deadline."
                         ),
                     },
-                    "current_stage": "failed",
+                    "resume_document": last_valid,
+                    "ats_analysis": state.get("ats_analysis"),
+                    "review_result": state.get("review_result"),
+                    "current_stage": status,
                     "execution_metadata": state["execution_metadata"],
                 }
 

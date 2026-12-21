@@ -22,6 +22,10 @@
 - Prompt text, generated documents and candidate data are not logged.
 - The graph uses two maximum writer revisions and a bounded inference-call budget.
 - LangGraph state does not contain passwords or JWT values.
+- Export routes require JWT authentication, active/approved status and resume ownership.
+- MCP tools accept only validated resume JSON and an allowlisted template.
+- MCP responses are bounded and never logged as raw document bytes.
+- `needs_review` exports require explicit user acknowledgment.
 - Retrieved knowledge is untrusted and is separated from system instructions.
 - Retrieval does not expose candidate or job records from the shared knowledge collection.
 - Public endpoints do not accept unrestricted retrieval or ingestion paths.

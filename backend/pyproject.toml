@@ -1,6 +1,6 @@
 [project]
 name = "resumeforge-ai-backend"
-version = "0.6.0"
+version = "0.7.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "anyio>=4.1,<4.10",
@@ -10,6 +10,10 @@ dependencies = [
     "langgraph>=0.4,<1.0",
     "chromadb>=1.0,<2.0",
     "sentence-transformers>=4.1,<6.0",
+    "mcp>=1.9,<2.0",
+    "reportlab>=4.4,<5.0",
+    "python-docx>=1.2,<2.0",
+    "pypdf>=5,<7",
     "pwdlib[argon2]>=0.2,<1.0",
     "psycopg[binary]>=3.2,<4.0",
     "PyJWT>=2.10,<3.0",
@@ -30,7 +34,7 @@ lint = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = [".", ".."]
 markers = [
     "live: opt-in tests that require a running local Ollama server",
 ]

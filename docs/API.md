@@ -27,6 +27,9 @@
 | GET | `/api/v1/resumes` | List owned resume records |
 | GET | `/api/v1/resumes/{resume_id}` | Retrieve an owned resume record |
 | DELETE | `/api/v1/resumes/{resume_id}` | Delete an owned resume record |
+| GET | `/api/v1/resumes/{resume_id}/export/pdf` | Download a validated resume PDF |
+| GET | `/api/v1/resumes/{resume_id}/export/docx` | Download a validated resume DOCX |
+| GET | `/api/v1/health/mcp` | Report MCP server/tool readiness |
 | POST | `/api/v1/resumes/generate` | Accept an owned profile/job and start bounded generation |
 
 ## Windows PowerShell examples
@@ -77,6 +80,17 @@ Synthetic Swagger examples are available in:
 Profile and job resources are owned by the authenticated user. Client-supplied user IDs are not accepted. Cross-user profile, job and resume IDs return 404 to reduce resource enumeration.
 
 Profiles and job descriptions cannot be deleted while referenced by a resume. The API returns 409 Conflict in that case. This preserves source reproducibility snapshots stored on each resume.
+
+## Phase 7 MCP export
+
+Exports require an authenticated, active and approved user. The resume must belong to the user and contain validated `resume_json`. Pending and running records return 409. `needs_review` records require `acknowledge_review=true`.
+
+```powershell
+Invoke-WebRequest `
+    -Uri "http://127.0.0.1:8000/api/v1/resumes/<resume-id>/export/pdf" `
+    -Headers @{ Authorization = "Bearer $token" } `
+    -OutFile "synthetic_resume.pdf"
+```
 
 ## Phase 4 local LLM health
 

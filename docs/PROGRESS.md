@@ -2,9 +2,53 @@
 
 ## Current phase
 
-**Phase 6 — Local RAG Knowledge Base and Retrieval**
+**Phase 7 — Generation Stabilization and MCP Document Export**
 
 Status: Complete
+
+## Phase 6 failure diagnosis
+
+Confirmed:
+
+- The RAG live writer call could exceed the 180-second provider timeout.
+- Ollama response retries were bounded but could consume more of the overall deadline.
+- Revision 2 and RAG-expanded prompts increased context and generation duration.
+- The Phase 6 executor stored only the terminal result and could replace a usable validated draft with null on timeout.
+- The live status was `failed`, not `needs_review`, because no usable terminal result was retained.
+
+Remaining hypotheses:
+
+- Heavier RAG and local CPU contention may increase Writer latency.
+- Larger writer schemas or repeated revision instructions may increase output duration.
+- A 3B model was not benchmarked in this phase.
+
+## Phase 7 completed features
+
+- Preserved schema-valid resume drafts across later generation failures.
+- Added accurate requested/completed revision metadata.
+- Added a 600/900-second configurable generation deadline and safe timeout metadata.
+- Added real official MCP SDK stdio tools for PDF and DOCX export.
+- Added ReportLab and python-docx rendering.
+- Added authenticated ownership-checked export routes.
+- Added needs-review acknowledgement handling.
+- Added MCP health reporting and export logging.
+
+## Phase 7 live MCP verification
+
+- MCP tools discovered: `generate_resume_pdf`, `generate_resume_docx`.
+- PDF size: 2,212 bytes.
+- PDF pages: 1.
+- PDF generation duration: approximately 1.25 seconds.
+- DOCX size: 37,049 bytes.
+- DOCX generation duration: approximately 1.17 seconds.
+- Synthetic candidate facts and source employer were present in both formats.
+
+## Phase 7 test results
+
+- Final normal test count: 60 passed, 2 skipped.
+- Ruff: passed.
+- `pip check`: no broken requirements.
+- Export tests: PDF text extraction, DOCX reopening, MCP discovery, MCP tool invocation and ownership/status checks passed.
 
 ## Phase 6 completed features
 
