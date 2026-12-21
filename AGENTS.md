@@ -207,3 +207,11 @@ This is a solo capstone project. Keep version control simple and efficient.
 Prioritize working functionality, security, code quality and assignment requirements over unnecessary development overhead.
 
 All development tools and services must remain free of additional charges.
+
+## Phase 8 Hardware Baseline
+
+- Windows x64 development environment.
+- Intel Core i7-1355U.
+- 32 GB RAM, approximately 31.6 GB usable.
+- Intel Iris Xe integrated graphics.
+- Use the 32 GB hardware baseline for current hardware documentation.

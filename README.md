@@ -2,7 +2,7 @@
 
 ResumeForge AI is a production-style, zero-cost Enterprise AI Resume Generator Agent. It accepts candidate evidence and a target job description, analyzes candidate qualifications, performs explainable ATS-oriented optimization, generates a resume without inventing facts, reviews the result, and prepares structured JSON for PDF and DOCX export.
 
-The repository is currently in **Phase 7**. It includes FastAPI, persistence, authentication, candidate/job/resume schemas, Ollama/mock providers, four LangGraph agents, local RAG and real MCP PDF/DOCX export. React, Docker, Prometheus and Grafana remain for later phases.
+The repository is currently in **Phase 8**. It includes FastAPI, persistence, authentication, candidate/job/resume schemas, Ollama/mock providers, four LangGraph agents, local RAG and real MCP PDF/DOCX export. React, Docker, Prometheus and Grafana remain for later phases.
 
 ## Architecture
 
@@ -247,6 +247,38 @@ Invoke-WebRequest `
 ```
 
 For `needs_review` records, add `?acknowledge_review=true` only after the user has reviewed the draft.
+
+## Phase 8 frontend setup
+
+Requirements: Node.js 24.2.0 and npm 11.3.0.
+
+```powershell
+Set-Location C:\Users\chdiv\Desktop\LLMaxis\enterprise-ai-resume-generator\frontend
+Copy-Item .env.example .env
+npm install
+npm run dev
+```
+
+Start the backend separately:
+
+```powershell
+Set-Location C:\Users\chdiv\Desktop\LLMaxis\enterprise-ai-resume-generator\backend
+& ..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+Frontend URL: http://127.0.0.1:5173
+
+Validation commands:
+
+```powershell
+Set-Location C:\Users\chdiv\Desktop\LLMaxis\enterprise-ai-resume-generator\frontend
+npm run typecheck
+npm run lint
+npm run test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
 
 ## Configuration
 

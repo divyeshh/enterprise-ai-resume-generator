@@ -24,6 +24,9 @@
 - LangGraph state does not contain passwords or JWT values.
 - Export routes require JWT authentication, active/approved status and resume ownership.
 - MCP tools accept only validated resume JSON and an allowlisted template.
+- Frontend JWT access tokens are stored in memory only and cleared by logout.
+- Frontend route guards do not replace FastAPI authorization.
+- Generated document downloads use authenticated binary requests and no-store headers.
 - MCP responses are bounded and never logged as raw document bytes.
 - `needs_review` exports require explicit user acknowledgment.
 - Retrieved knowledge is untrusted and is separated from system instructions.

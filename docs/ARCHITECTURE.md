@@ -89,6 +89,16 @@ Phase 7 adds:
 - No-store private document responses.
 - Safe export logging and MCP health reporting.
 
+## Phase 8 implementation
+
+Phase 8 adds a React 19, TypeScript and Tailwind SPA using Vite. TanStack Query manages API
+data and polling, React Hook Form and Zod validate forms, and React Router provides protected
+application routes. The frontend stores JWTs only in memory and clears the query cache on logout.
+
+The browser communicates with FastAPI through a configurable API base URL. It provides dashboard,
+profile, job, generation, resume, health and admin views. Local generation is polled at 4-second
+intervals and terminal statuses stop polling.
+
 ## ATS score formula
 
 The internal alignment heuristic uses 70 percent for required skills and 30 percent for preferred skills. The final score is from 0 to 100 and is not an employer ATS score or hiring probability.

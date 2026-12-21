@@ -2,9 +2,44 @@
 
 ## Current phase
 
-**Phase 7 — Generation Stabilization and MCP Document Export**
+**Phase 8 — React Frontend and Backend Integration**
 
 Status: Complete
+
+## Phase 8 completed features
+
+- Added React, TypeScript, Vite and Tailwind frontend.
+- Added typed API client and in-memory JWT session storage.
+- Added login, registration, protected layout and admin route guards.
+- Added dashboard, profiles, jobs, generation, resume history/detail, health and admin pages.
+- Added TanStack Query generation polling at 4-second intervals.
+- Added resume preview, ATS summary, review findings and MCP download controls.
+- Added Vitest unit tests and Playwright browser tests.
+- Added exact 32 GB hardware documentation.
+
+## Phase 8 validation
+
+- Node.js: 24.2.0
+- npm: 11.3.0
+- Frontend unit test: 1 passed.
+- Playwright: 3 passed.
+- Frontend typecheck: passed.
+- Frontend lint: passed.
+- Frontend production build: passed.
+- Backend tests: 60 passed, 2 skipped.
+- Browser integration used a dedicated mock-LLM SQLite database.
+
+## Live hardware diagnostic
+
+- Usable RAM: 31.65 GB.
+- Memory before Ollama: 5.56 GB free.
+- Memory after Ollama: 4.35 GB free.
+- Loaded model: `qwen2.5:7b`.
+- Processor: 100% CPU.
+- Context: 4096.
+- Text generation: 15.672 seconds, 33 input and 32 output tokens.
+- Structured synthetic extraction: 9.188 seconds, 60 input and 43 output tokens.
+- Retries: 0.
 
 ## Phase 6 failure diagnosis
 

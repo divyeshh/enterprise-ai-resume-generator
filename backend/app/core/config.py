@@ -11,14 +11,14 @@ class Settings(BaseSettings):
     """Environment-based application settings."""
 
     app_name: str = "ResumeForge AI"
-    app_version: str = "0.7.0"
+    app_version: str = "0.8.0"
     environment: str = "development"
     debug: bool = False
     database_url: str = f"sqlite:///{PROJECT_ROOT / 'data' / 'resumeforge.db'}"
     jwt_secret: str = "development-only-change-before-production"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
-    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     max_request_body_bytes: int = 1_048_576
     rate_limit_per_minute: int = 5
     llm_provider: str = "ollama"
