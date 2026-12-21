@@ -2,7 +2,7 @@
 
 ResumeForge AI is a production-style, zero-cost Enterprise AI Resume Generator Agent. It accepts candidate evidence and a target job description, analyzes candidate qualifications, performs explainable ATS-oriented optimization, generates a resume without inventing facts, reviews the result, and prepares structured JSON for PDF and DOCX export.
 
-The repository is currently in **Phase 8**. It includes FastAPI, persistence, authentication, candidate/job/resume schemas, Ollama/mock providers, four LangGraph agents, local RAG and real MCP PDF/DOCX export. React, Docker, Prometheus and Grafana remain for later phases.
+The repository is currently in **Phase 10**. It includes FastAPI, persistence, authentication, candidate/job/resume schemas, Ollama/mock providers, four LangGraph agents, local RAG and real MCP PDF/DOCX export. React, Docker, Prometheus and Grafana remain for later phases.
 
 ## Architecture
 
@@ -283,6 +283,28 @@ npm run test:e2e
 ## Configuration
 
 Application settings are loaded from environment variables and a local `.env` file. `.env` is ignored by Git and must not contain real secrets.
+
+## Phase 10 Docker deployment
+
+```powershell
+Set-Location C:\Users\chdiv\Desktop\LLMaxis\enterprise-ai-resume-generator
+$env:POSTGRES_PASSWORD = "Synthetic-Strong-Local-Password"
+$env:JWT_SECRET = "Synthetic-JWT-Secret-At-Least-32-Characters"
+$env:GRAFANA_ADMIN_PASSWORD = "Synthetic-Grafana-Password"
+docker compose config --quiet
+docker compose build backend frontend
+docker compose up -d postgres migrate backend frontend
+docker compose ps
+```
+
+Shutdown preserves named volumes:
+
+```powershell
+docker compose down
+```
+
+Use `docker compose down -v` only to intentionally delete PostgreSQL, ChromaDB and
+embedding-cache volumes.
 
 ## Phase 9 observability setup
 

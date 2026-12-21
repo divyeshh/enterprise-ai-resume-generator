@@ -6,6 +6,27 @@
 
 Status: Complete
 
+## Phase 10 implementation evidence
+
+- Docker application stack: PostgreSQL, migration, backend and frontend validated.
+- Backend Docker image: built successfully.
+- Frontend Docker image: 93.1 MB.
+- Backend Docker image: approximately 10.9 GB.
+- PostgreSQL 17.6: healthy and persistent.
+- Migration tables: users, profiles, jobs, resumes and Alembic version present.
+- Synthetic administrator: created successfully through the deployed container.
+- PostgreSQL persisted one synthetic administrator, profile and job across restart.
+- Host Ollama Docker connectivity: HTTP 200.
+- Containerized MCP: PDF and DOCX tools discovered and executed successfully.
+- Containerized live Ollama generation: failed with generation deadline exceeded.
+- Live result status: failed with no usable resume JSON.
+- Per-agent live durations: Profile 86.268s, ATS 127.328s, Writer 325.645s,
+  Reviewer 143.864s, revision Writer 172.195s.
+- Live provider calls: 6 LLM calls, 0 retries, 1 revision metadata state.
+- Docker resource sample: backend 116.9 MiB, frontend 12.11 MiB,
+  PostgreSQL 40.9 MiB.
+- Monitoring and application Compose configurations validated.
+
 ## Phase 9 completed features
 
 - Added prometheus-client metrics registry and `/metrics`.
@@ -14,6 +35,35 @@ Status: Complete
 - Added Prometheus, Alertmanager, Grafana and local receiver Compose configuration.
 - Added four Grafana dashboards and five initial alert rules.
 - Added synthetic firing/resolved receiver validation.
+
+## Phase 10 deployment evidence
+
+- Backend image: built successfully.
+- Frontend image: built successfully.
+- Backend image size: approximately 10.9 GB.
+- Frontend image size: approximately 93.1 MB.
+- PostgreSQL image: postgres 17.6.
+- PostgreSQL tables: `alembic_version`, `users`, `candidate_profiles`,
+  `job_descriptions`, `resumes`.
+- PostgreSQL persisted one synthetic administrator, one profile and one job
+  across backend restart.
+- Backend container health: healthy.
+- Frontend container health: healthy.
+- PostgreSQL container health: healthy.
+- Frontend proxy: `/` and `/api/v1/health` served successfully.
+- Docker-to-host Ollama: HTTP 200.
+- MCP inside backend container: both tools discovered and fixture PDF/DOCX
+  exports succeeded.
+- MCP PDF: 2,212 bytes, 1 page.
+- MCP DOCX: 37,049 bytes.
+- Live Ollama generation: failed with generation deadline exceeded.
+- Live terminal status: `failed`.
+- Live agent metadata reached Profile Analyzer, ATS Optimizer, Writer,
+  Reviewer and one revision Writer call.
+- Live result contained no usable `resume_json`, ATS evaluation or reviewer
+  payload.
+- Docker resource sample: backend 116.9 MiB, frontend 12.11 MiB,
+  PostgreSQL 40.9 MiB; Ollama 5.1 GB with 100% CPU.
 
 ## Phase 8 completed features
 

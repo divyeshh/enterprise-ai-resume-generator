@@ -12,9 +12,7 @@ settings = get_settings()
 
 @event.listens_for(Engine, "connect")
 def set_sqlite_foreign_keys(dbapi_connection: object, _: object) -> None:
-    if not isinstance(dbapi_connection, object):
-        return
-    if hasattr(dbapi_connection, "execute"):
+    if dbapi_connection.__class__.__module__.startswith("sqlite3"):
         dbapi_connection.execute("PRAGMA foreign_keys=ON")
 
 

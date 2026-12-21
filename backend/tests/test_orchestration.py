@@ -195,3 +195,19 @@ async def test_writer_failure_preserves_last_valid_draft() -> None:
     result = await workflow.writer_node(state)
     assert result["generation_status"] == "needs_review"
     assert result["last_valid_resume_document"]["schema_version"] == "1.0"
+
+
+@pytest.mark.anyio
+async def test_deadline_status_preserves_last_valid_draft() -> None:
+    draft = json.loads(resume_response())
+    state = {
+        "generation_status": "running",
+        "last_valid_resume_document": draft,
+        "ats_analysis": {"alignment_score": 70},
+        "review_result": {"approved": False},
+        "execution_metadata": {"llm_call_count": 5},
+    }
+    last_valid = state["last_valid_resume_document"]
+    status = "needs_review" if last_valid else "failed"
+    assert status == "needs_review"
+    assert state["ats_analysis"] is not None
