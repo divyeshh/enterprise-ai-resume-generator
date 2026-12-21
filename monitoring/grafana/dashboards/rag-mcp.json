@@ -1,0 +1,31 @@
+{
+  "title": "ResumeForge RAG and MCP",
+  "uid": "resumeforge-rag-mcp",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "title": "Retrieval Duration",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+      "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(resumeforge_rag_retrieval_duration_seconds_bucket[5m])))"}]
+    },
+    {
+      "title": "Included RAG Chunks",
+      "type": "stat",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+      "targets": [{"expr": "resumeforge_rag_chunks_included"}]
+    },
+    {
+      "title": "MCP Export Success",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+      "targets": [{"expr": "sum by (format) (rate(resumeforge_mcp_exports_total{outcome=\"success\"}[5m]))"}]
+    },
+    {
+      "title": "MCP Export Failures",
+      "type": "stat",
+      "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+      "targets": [{"expr": "sum(resumeforge_mcp_exports_total{outcome=\"failure\"})"}]
+    }
+  ]
+}

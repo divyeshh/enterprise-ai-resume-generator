@@ -15,6 +15,7 @@ dist/
 node_modules/
 test-results/
 playwright-report/
+monitoring/data/
 *.tsbuildinfo
 *.egg-info/
 

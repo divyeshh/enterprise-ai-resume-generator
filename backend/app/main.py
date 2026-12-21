@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.admin import router as admin_router
@@ -21,6 +21,10 @@ from app.export.mcp_client import MCPClientService, MCPExportError
 from app.llm.base import LLMProvider
 from app.llm.exceptions import LLMError
 from app.llm.factory import create_llm_provider, get_llm_provider
+from app.observability.metrics import (
+    metrics_payload,
+)
+from app.observability.middleware import PrometheusMiddleware
 from app.orchestration.executor import GenerationExecutor
 from app.rag.factory import create_embedding_provider
 from app.rag.loader import discover_documents
@@ -93,6 +97,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     application.add_middleware(CorrelationAndSecurityMiddleware)
+    application.add_middleware(PrometheusMiddleware)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[
@@ -195,6 +200,13 @@ def create_app() -> FastAPI:
             "status": "healthy",
             "application": settings.app_name,
         }
+
+    @application.get("/metrics", include_in_schema=False)
+    def metrics() -> Response:
+        return Response(
+            content=metrics_payload(),
+            media_type="text/plain; version=0.0.4",
+        )
 
     @application.get("/api/v1/health/llm", tags=["Health"])
     async def llm_health(

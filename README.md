@@ -284,6 +284,24 @@ npm run test:e2e
 
 Application settings are loaded from environment variables and a local `.env` file. `.env` is ignored by Git and must not contain real secrets.
 
+## Phase 9 observability setup
+
+```powershell
+Set-Location C:\Users\chdiv\Desktop\LLMaxis\enterprise-ai-resume-generator
+$env:GRAFANA_ADMIN_PASSWORD = "ChangeMe-Synthetic-Local"
+docker compose -f docker-compose.monitoring.yml up -d
+```
+
+Prometheus: http://127.0.0.1:9090
+
+Grafana: http://127.0.0.1:3000
+
+Alertmanager: http://127.0.0.1:9093
+
+Backend metrics: http://127.0.0.1:8000/metrics
+
+See [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) for PromQL, alerts and shutdown commands.
+
 ## Security and cost policy
 
 - Never commit credentials, personal resume data, generated resumes or databases.

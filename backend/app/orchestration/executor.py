@@ -11,6 +11,11 @@ from app.core.config import Settings
 from app.db.session import SessionLocal
 from app.llm.base import LLMProvider
 from app.models.domain import Resume, ResumeGenerationStatus
+from app.observability.metrics import (
+    generation_active,
+    generation_duration_seconds,
+    generation_outcomes_total,
+)
 from app.orchestration.workflow import ResumeGenerationWorkflow
 from app.rag.retrieval import RetrievalService
 
@@ -142,6 +147,7 @@ class GenerationExecutor:
 
     async def _run(self, resume_id: str) -> None:
         started = time.monotonic()
+        generation_active.inc()
         correlation_id = str(uuid.uuid4())
         try:
             with SessionLocal() as db:
@@ -232,6 +238,8 @@ class GenerationExecutor:
                 if result.get("safe_error"):
                     resume.failure_info = result["safe_error"]
                 db.commit()
+            generation_outcomes_total.labels(status).inc()
+            generation_duration_seconds.observe(time.monotonic() - started)
             audit_logger.info(
                 "resume_generation_completed",
                 generation_id=resume_id,
@@ -239,6 +247,7 @@ class GenerationExecutor:
                 status=result["generation_status"],
                 duration_seconds=round(time.monotonic() - started, 3),
             )
+            generation_active.dec()
         except asyncio.CancelledError:
             with SessionLocal() as db:
                 resume = db.get(Resume, resume_id)
@@ -250,6 +259,9 @@ class GenerationExecutor:
                         "message": "Generation was interrupted.",
                     }
                     db.commit()
+            generation_active.dec()
+            generation_outcomes_total.labels("failed").inc()
+            generation_duration_seconds.observe(time.monotonic() - started)
             raise
         except Exception as exc:
             audit_logger.exception(
@@ -268,3 +280,6 @@ class GenerationExecutor:
                         "message": "Resume generation failed safely.",
                     }
                     db.commit()
+            generation_active.dec()
+            generation_outcomes_total.labels("failed").inc()
+            generation_duration_seconds.observe(time.monotonic() - started)

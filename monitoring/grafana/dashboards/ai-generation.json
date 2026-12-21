@@ -1,0 +1,31 @@
+{
+  "title": "ResumeForge AI Generation",
+  "uid": "resumeforge-ai",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "title": "Generation Outcomes",
+      "type": "piechart",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+      "targets": [{"expr": "sum by (outcome) (resumeforge_generation_outcomes_total)"}]
+    },
+    {
+      "title": "Agent Duration",
+      "type": "timeseries",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+      "targets": [{"expr": "histogram_quantile(0.95, sum by (le, agent) (rate(resumeforge_agent_duration_seconds_bucket[5m])))"}]
+    },
+    {
+      "title": "LLM Retries",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+      "targets": [{"expr": "sum(rate(resumeforge_llm_retries_total[5m]))"}]
+    },
+    {
+      "title": "Provider Output Tokens",
+      "type": "stat",
+      "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+      "targets": [{"expr": "resumeforge_llm_output_tokens_total"}]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+groups:
+  - name: resumeforge
+    rules:
+      - alert: ResumeForgeApplicationUnavailable
+        expr: up{job="resumeforge_backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ResumeForge backend is unavailable"
+
+      - alert: ResumeForgeHighHTTP5xxRate
+        expr: |
+          sum(rate(resumeforge_http_error_requests_total{status_class="5xx"}[5m]))
+          > 0.1
+        for: 2m
+        labels:
+          severity: warning
+
+      - alert: ResumeForgeGenerationFailures
+        expr: |
+          sum(increase(resumeforge_generation_outcomes_total{outcome="failed"}[10m])) >= 2
+        for: 1m
+        labels:
+          severity: warning
+
+      - alert: ResumeForgeMCPExportFailures
+        expr: |
+          sum(increase(resumeforge_mcp_exports_total{outcome="failure"}[10m])) >= 2
+        for: 1m
+        labels:
+          severity: warning
+
+      - alert: ResumeForgeLLMTimeouts
+        expr: |
+          sum(increase(resumeforge_llm_retries_total{failure_category="InferenceTimeoutError"}[10m])) >= 2
+        for: 1m
+        labels:
+          severity: warning

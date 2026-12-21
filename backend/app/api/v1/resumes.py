@@ -15,6 +15,7 @@ from app.models.domain import (
     ResumeGenerationStatus,
 )
 from app.models.user import User
+from app.observability.metrics import generation_requests_total
 from app.orchestration.executor import GenerationExecutor
 from app.schemas.domain import ResumeResponse
 from app.schemas.generation import ResumeGenerationRequest
@@ -85,6 +86,7 @@ async def generate_resume(
             job_description_id=job.id,
             title=payload.resume_title or f"{job.title} Resume",
         )
+        generation_requests_total.inc()
         executor.submit(resume.id, profile.id, job.id)
     except Exception:
         executor.release_pair(profile.id, job.id)

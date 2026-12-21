@@ -10,6 +10,11 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from app.core.audit import audit_logger
+from app.observability.metrics import (
+    mcp_export_bytes,
+    mcp_export_duration_seconds,
+    mcp_exports_total,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -79,6 +84,8 @@ class MCPClientService:
         except MCPExportError:
             raise
         except Exception as exc:
+            export_format = "pdf" if tool_name.endswith("pdf") else "docx"
+            mcp_exports_total.labels(export_format, "failure").inc()
             raise MCPExportError("MCP tool execution failed") from exc
 
         payload = getattr(result, "structuredContent", None)
@@ -97,6 +104,12 @@ class MCPClientService:
         if len(data) > self.max_output_bytes:
             raise MCPExportError("Generated document exceeds size limit")
         payload["bytes"] = data
+        export_format = "pdf" if tool_name.endswith("pdf") else "docx"
+        mcp_exports_total.labels(export_format, "success").inc()
+        mcp_export_duration_seconds.labels(export_format).observe(
+            time.monotonic() - started
+        )
+        mcp_export_bytes.labels(export_format).observe(len(data))
         audit_logger.info(
             "resume_export_completed",
             correlation_id=correlation_id,

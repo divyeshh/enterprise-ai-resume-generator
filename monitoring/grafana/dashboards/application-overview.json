@@ -1,0 +1,31 @@
+{
+  "title": "ResumeForge Application Overview",
+  "uid": "resumeforge-overview",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "title": "HTTP Request Rate",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+      "targets": [{"expr": "sum(rate(resumeforge_http_requests_total[5m]))"}]
+    },
+    {
+      "title": "Active HTTP Requests",
+      "type": "stat",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+      "targets": [{"expr": "resumeforge_http_active_requests"}]
+    },
+    {
+      "title": "HTTP 5xx Rate",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+      "targets": [{"expr": "sum(rate(resumeforge_http_error_requests_total{status_class=\"5xx\"}[5m]))"}]
+    },
+    {
+      "title": "Active Generations",
+      "type": "stat",
+      "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+      "targets": [{"expr": "resumeforge_generation_active"}]
+    }
+  ]
+}

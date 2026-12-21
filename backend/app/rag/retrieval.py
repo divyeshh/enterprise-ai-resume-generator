@@ -1,6 +1,12 @@
 import time
 from typing import Any
 
+from app.observability.metrics import (
+    rag_chunks_included,
+    rag_chunks_retrieved,
+    rag_retrieval_duration_seconds,
+    rag_retrievals_total,
+)
 from app.rag.schemas import RetrievalResult
 from app.rag.vector_store import ChromaVectorStore
 
@@ -97,4 +103,10 @@ class RetrievalService:
             ),
             "chunk_ids": [result.chunk_id for result in included],
         }
+        rag_retrievals_total.labels("success").inc()
+        rag_retrieval_duration_seconds.observe(
+            metadata["retrieval_duration_seconds"]
+        )
+        rag_chunks_retrieved.set(len(raw))
+        rag_chunks_included.set(len(included))
         return included, metadata

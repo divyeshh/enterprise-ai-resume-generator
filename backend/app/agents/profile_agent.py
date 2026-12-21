@@ -6,6 +6,10 @@ from app.agents.inputs import ProfileAnalyzerInput
 from app.agents.prompts import PROFILE_SYSTEM
 from app.agents.schemas import AgentExecutionMetadata, ProfileAnalysis
 from app.llm.schemas import StructuredRequest
+from app.observability.metrics import (
+    agent_duration_seconds,
+    agent_invocations_total,
+)
 from app.services.evidence import calculate_experience_years
 
 
@@ -17,6 +21,7 @@ class ProfileAnalyzerAgent(BaseAgent[ProfileAnalyzerInput, ProfileAnalysis]):
         input_data: ProfileAnalyzerInput,
         correlation_id: str,
     ) -> tuple[ProfileAnalysis, AgentExecutionMetadata]:
+        agent_duration_seconds.labels(self.name)
         profile = input_data.profile
         employment = profile.get("employment", [])
         experience_years = calculate_experience_years(employment)
@@ -39,7 +44,7 @@ class ProfileAnalyzerAgent(BaseAgent[ProfileAnalyzerInput, ProfileAnalysis]):
                 correlation_id=correlation_id,
             )
         )
-        return response.value, AgentExecutionMetadata(
+        result_metadata = AgentExecutionMetadata(
             agent=self.name,
             provider=response.provider,
             model=response.model,
@@ -47,3 +52,8 @@ class ProfileAnalyzerAgent(BaseAgent[ProfileAnalyzerInput, ProfileAnalysis]):
             input_tokens=response.input_tokens,
             output_tokens=response.output_tokens,
         )
+        agent_duration_seconds.labels(self.name).observe(
+            result_metadata.duration_seconds
+        )
+        agent_invocations_total.labels(self.name, "success").inc()
+        return response.value, result_metadata

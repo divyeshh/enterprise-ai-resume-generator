@@ -1,0 +1,31 @@
+{
+  "title": "ResumeForge Reliability and Security",
+  "uid": "resumeforge-reliability",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "title": "Authentication Events",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+      "targets": [{"expr": "sum by (outcome) (rate(resumeforge_auth_events_total[5m]))"}]
+    },
+    {
+      "title": "Backend Memory",
+      "type": "timeseries",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+      "targets": [{"expr": "process_resident_memory_bytes"}]
+    },
+    {
+      "title": "Backend CPU Time",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+      "targets": [{"expr": "rate(process_cpu_seconds_total[5m])"}]
+    },
+    {
+      "title": "Active Alerts",
+      "type": "table",
+      "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+      "targets": [{"expr": "ALERTS{alertstate=\"firing\"}"}]
+    }
+  ]
+}

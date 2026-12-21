@@ -26,6 +26,13 @@ from app.llm.schemas import (
     StructuredResponse,
     TextRequest,
 )
+from app.observability.metrics import (
+    llm_input_tokens,
+    llm_output_tokens,
+    llm_request_duration_seconds,
+    llm_requests_total,
+    llm_retries_total,
+)
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -207,6 +214,18 @@ class OllamaProvider(LLMProvider[T], Generic[T]):
                     duration_seconds=time.monotonic() - started,
                     completion_reason=data.get("done_reason"),
                 )
+                llm_requests_total.labels("ollama", "text", "success").inc()
+                llm_request_duration_seconds.labels("ollama", "text").observe(
+                    response_value.duration_seconds or 0
+                )
+                if response_value.input_tokens is not None:
+                    llm_input_tokens.labels("ollama").inc(
+                        response_value.input_tokens
+                    )
+                if response_value.output_tokens is not None:
+                    llm_output_tokens.labels("ollama").inc(
+                        response_value.output_tokens
+                    )
                 audit_logger.info(
                     "llm_inference_completed",
                     provider="ollama",
@@ -226,6 +245,7 @@ class OllamaProvider(LLMProvider[T], Generic[T]):
                 InferenceTimeoutError,
             ) as exc:
                 last_error = exc
+                llm_retries_total.labels("ollama", exc.__class__.__name__).inc()
                 audit_logger.info(
                     "llm_inference_retry",
                     provider="ollama",
@@ -296,6 +316,19 @@ class OllamaProvider(LLMProvider[T], Generic[T]):
                     duration_seconds=time.monotonic() - started,
                     completion_reason=data.get("done_reason"),
                 )
+                llm_requests_total.labels("ollama", "structured", "success").inc()
+                llm_request_duration_seconds.labels(
+                    "ollama",
+                    "structured",
+                ).observe(response_value.duration_seconds or 0)
+                if response_value.input_tokens is not None:
+                    llm_input_tokens.labels("ollama").inc(
+                        response_value.input_tokens
+                    )
+                if response_value.output_tokens is not None:
+                    llm_output_tokens.labels("ollama").inc(
+                        response_value.output_tokens
+                    )
                 audit_logger.info(
                     "llm_inference_completed",
                     provider="ollama",

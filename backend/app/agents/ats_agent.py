@@ -6,6 +6,10 @@ from app.agents.inputs import ATSOptimizerInput
 from app.agents.prompts import ATS_SYSTEM
 from app.agents.schemas import AgentExecutionMetadata, ATSAnalysis
 from app.llm.schemas import StructuredRequest
+from app.observability.metrics import (
+    agent_duration_seconds,
+    agent_invocations_total,
+)
 from app.services.ats_scoring import keyword_alignment
 
 
@@ -65,7 +69,7 @@ class ATSOptimizerAgent(BaseAgent[ATSOptimizerInput, ATSAnalysis]):
                 "score_explanation": explanation,
             }
         )
-        return analysis, AgentExecutionMetadata(
+        result_metadata = AgentExecutionMetadata(
             agent=self.name,
             provider=response.provider,
             model=response.model,
@@ -73,3 +77,8 @@ class ATSOptimizerAgent(BaseAgent[ATSOptimizerInput, ATSAnalysis]):
             input_tokens=response.input_tokens,
             output_tokens=response.output_tokens,
         )
+        agent_duration_seconds.labels(self.name).observe(
+            result_metadata.duration_seconds
+        )
+        agent_invocations_total.labels(self.name, "success").inc()
+        return analysis, result_metadata

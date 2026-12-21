@@ -9,6 +9,7 @@ from app.core.middleware import rate_limiter
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.session import get_db
 from app.models.user import User, UserRole
+from app.observability.metrics import auth_events_total
 from app.schemas.auth import (
     LoginRequest,
     RegisterRequest,
@@ -127,6 +128,7 @@ def login(
             correlation_id=getattr(request.state, "correlation_id", None),
             status="failed",
         )
+        auth_events_total.labels("login", "failure").inc()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
@@ -138,6 +140,7 @@ def login(
             correlation_id=getattr(request.state, "correlation_id", None),
             status="failed",
         )
+        auth_events_total.labels("login", "inactive").inc()
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invalid email or password",
@@ -149,6 +152,7 @@ def login(
             correlation_id=getattr(request.state, "correlation_id", None),
             status="failed",
         )
+        auth_events_total.labels("login", "unapproved").inc()
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invalid email or password",
@@ -160,4 +164,5 @@ def login(
         correlation_id=getattr(request.state, "correlation_id", None),
         status="success",
     )
+    auth_events_total.labels("login", "success").inc()
     return TokenResponse(access_token=create_access_token(user.id, user.role.value))

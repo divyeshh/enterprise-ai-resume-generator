@@ -2,9 +2,18 @@
 
 ## Current phase
 
-**Phase 8 — React Frontend and Backend Integration**
+**Phase 9 — Enterprise Observability and Monitoring**
 
 Status: Complete
+
+## Phase 9 completed features
+
+- Added prometheus-client metrics registry and `/metrics`.
+- Added normalized HTTP instrumentation.
+- Added generation, agent, provider, RAG and MCP metric instrumentation.
+- Added Prometheus, Alertmanager, Grafana and local receiver Compose configuration.
+- Added four Grafana dashboards and five initial alert rules.
+- Added synthetic firing/resolved receiver validation.
 
 ## Phase 8 completed features
 

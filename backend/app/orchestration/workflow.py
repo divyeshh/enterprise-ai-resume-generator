@@ -16,6 +16,10 @@ from app.agents.reviewer_agent import ReviewerAgent
 from app.agents.state import ResumeGenerationState
 from app.agents.writer_agent import ResumeWriterAgent
 from app.llm.base import LLMProvider
+from app.observability.metrics import (
+    generation_revisions_completed,
+    generation_revisions_requested,
+)
 from app.rag.retrieval import RetrievalService
 
 
@@ -213,6 +217,7 @@ class ResumeGenerationWorkflow:
                 state["execution_metadata"]["completed_revisions"] = int(
                     state.get("revision_count", 0)
                 )
+                generation_revisions_completed.inc()
             state["execution_metadata"].setdefault("agent_metadata", []).append(
                 metadata.model_dump(mode="json")
             )
@@ -267,6 +272,7 @@ class ResumeGenerationWorkflow:
                 next_revision = revision_count + 1
                 state["revision_count"] = next_revision
                 state["execution_metadata"]["revision_count"] = next_revision
+                generation_revisions_requested.inc()
                 if next_revision >= state.get("max_revisions", self.max_revisions):
                     state["generation_status"] = "needs_review"
                     state["current_stage"] = "needs_review"
