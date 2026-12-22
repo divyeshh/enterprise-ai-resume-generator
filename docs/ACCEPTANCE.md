@@ -4,7 +4,7 @@
 
 The key previously exposed in chat was removed from local `.env`; it must be
 revoked and replaced before live Groq testing. The final repository contains no
-`gsk_*` pattern in tracked files.
+Secret-prefix pattern in tracked files.
 
 Cloud prompts remove candidate contact details and send only experience,
 skills, projects, education and target-role evidence. The stored resume and
