@@ -1,3 +1,6 @@
+import json
+import os
+
 from fastapi import Request
 
 from app.core.config import Settings
@@ -9,7 +12,14 @@ from app.llm.ollama_provider import OllamaProvider
 
 def create_llm_provider(settings: Settings) -> LLMProvider:
     if settings.llm_provider == "mock":
-        return MockLLMProvider(model="mock-model")
+        raw_responses = os.getenv("MOCK_LLM_STRUCTURED_RESPONSES")
+        structured_responses = (
+            json.loads(raw_responses) if raw_responses else []
+        )
+        return MockLLMProvider(
+            model="mock-model",
+            structured_responses=structured_responses,
+        )
     if settings.llm_provider == "ollama":
         return OllamaProvider(settings)
     if settings.llm_provider == "groq":

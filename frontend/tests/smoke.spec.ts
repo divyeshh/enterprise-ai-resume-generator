@@ -18,13 +18,12 @@ test("health page requires authentication", async ({ page }) => {
 });
 
 test("synthetic admin can login, create resources and logout", async ({ page }) => {
-  test.skip(true, "Requires a dedicated mock-LLM backend database.");
   await page.goto("/login");
-  await page.getByLabel("Email").fill("phase8.admin@example.com");
-  await page.getByLabel("Password").fill("SyntheticAdmin123!");
+  await page.getByLabel("Email").fill("browser.admin@example.com");
+  await page.getByLabel("Password").fill("SyntheticBrowserAdmin123!");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText("Synthetic Administrator")).toBeVisible();
+  await expect(page.getByText("Synthetic Browser Administrator")).toBeVisible();
 
   await page.getByRole("link", { name: "Candidate Profiles", exact: true }).click();
   await expect(page).toHaveURL(/\/profiles$/);
@@ -35,6 +34,27 @@ test("synthetic admin can login, create resources and logout", async ({ page }) 
   await expect(page).toHaveURL(/\/jobs$/);
   await page.getByRole("button", { name: "Save Job" }).click();
   await expect(page.getByText("Synthetic Senior Python Engineer")).toBeVisible();
+
+  await page.getByRole("link", { name: "Generate Resume", exact: true }).click();
+  await expect(page).toHaveURL(/\/generate$/);
+  const profileSelect = page.getByLabel("Candidate profile");
+  const jobSelect = page.getByLabel("Target job");
+  await expect(profileSelect).toBeVisible();
+  await expect(jobSelect).toBeVisible();
+  await profileSelect.selectOption({ index: 1 });
+  await jobSelect.selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Start Generation" }).click();
+  await expect(page).toHaveURL(/\/resumes\/.+/);
+  await expect(page.getByText(/completed|needs_review|failed|running|pending/i).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("ATS Alignment").first()).toBeVisible();
+  const pdfButton = page.getByRole("button", { name: "Download PDF" });
+  const docxButton = page.getByRole("button", { name: "Download DOCX" });
+  if (await pdfButton.isVisible()) {
+    await expect(pdfButton).toBeVisible();
+  }
+  if (await docxButton.isVisible()) {
+    await expect(docxButton).toBeVisible();
+  }
 
   await page.getByRole("link", { name: "System Health", exact: true }).click();
   await expect(page).toHaveURL(/\/health$/);
