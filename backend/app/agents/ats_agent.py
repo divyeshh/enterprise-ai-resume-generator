@@ -3,6 +3,7 @@ import time
 
 from app.agents.base import BaseAgent
 from app.agents.inputs import ATSOptimizerInput
+from app.agents.privacy import minimize_profile_for_external_provider
 from app.agents.prompts import ATS_SYSTEM
 from app.agents.schemas import AgentExecutionMetadata, ATSAnalysis
 from app.llm.schemas import StructuredRequest
@@ -22,7 +23,7 @@ class ATSOptimizerAgent(BaseAgent[ATSOptimizerInput, ATSAnalysis]):
         correlation_id: str,
     ) -> tuple[ATSAnalysis, AgentExecutionMetadata]:
         compact = {
-            "profile": input_data.profile,
+            "profile": minimize_profile_for_external_provider(input_data.profile),
             "profile_analysis": input_data.profile_analysis,
             "job_description": input_data.job_description,
             "retrieved_guidance": input_data.retrieved_guidance or {},

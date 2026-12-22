@@ -2,7 +2,7 @@
 
 ResumeForge AI is a production-style, zero-cost Enterprise AI Resume Generator Agent. It accepts candidate evidence and a target job description, analyzes candidate qualifications, performs explainable ATS-oriented optimization, generates a resume without inventing facts, reviews the result, and prepares structured JSON for PDF and DOCX export.
 
-The repository is currently in **Phase 10**. It includes FastAPI, persistence, authentication, candidate/job/resume schemas, Ollama/mock providers, four LangGraph agents, local RAG and real MCP PDF/DOCX export. React, Docker, Prometheus and Grafana remain for later phases.
+The repository is currently in **Phase 11**. It includes FastAPI, PostgreSQL/SQLite persistence, authentication, candidate/job/resume schemas, Groq/Ollama/mock providers, four LangGraph agents, local RAG, MCP PDF/DOCX export, React, Docker and local Prometheus/Grafana monitoring.
 
 ## Architecture
 
@@ -284,6 +284,50 @@ npm run test:e2e
 
 Application settings are loaded from environment variables and a local `.env` file. `.env` is ignored by Git and must not contain real secrets.
 
+
+Configure Groq locally only:
+
+```powershell
+Set-Location C:\Users\chdiv\Desktop\LLMaxis\enterprise-ai-resume-generator
+Add-Content -Path .env -Value "LLM_PROVIDER=groq"
+Add-Content -Path .env -Value "LLM_MODEL=openai/gpt-oss-20b"
+Add-Content -Path .env -Value "GROQ_API_KEY="
+```
+
+Edit the final `GROQ_API_KEY=` line locally. Never commit or log the key.
+
+The benchmarked account reported:
+
+- 100 requests in the account window
+- 96 requests remaining at the probe
+- 8,000 tokens per minute
+- 7,905 tokens remaining at the probe
+
+Both `openai/gpt-oss-20b` and `openai/gpt-oss-120b` were available.
+The 20b model was selected for the live workflow. The 120b model is retained
+as a configurable benchmark candidate.
+
+Run the benchmark:
+
+```powershell
+Set-Location C:\Users\chdiv\Desktop\LLMaxis\enterprise-ai-resume-generator\backend
+& ..\.venv\Scripts\python.exe -m scripts.groq_benchmark
+```
+
+Run live synthetic generation:
+
+```powershell
+$env:LLM_PROVIDER = "groq"
+$env:LLM_MODEL = "openai/gpt-oss-20b"
+$env:RAG_ENABLED = "false"
+& ..\.venv\Scripts\python.exe -m scripts.resume_demo
+```
+
+The completed synthetic Groq live run returned `completed` in 11.687 seconds
+with 4 LLM calls, no retries and no completed revisions. It exported a
+2,252-byte PDF and a 37,075-byte DOCX. The result is synthetic and is not
+proof of general resume-generation quality.
+
 ## Phase 10 Docker deployment
 
 ```powershell
@@ -327,6 +371,7 @@ See [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) for PromQL, alerts and shutdo
 ## Security and cost policy
 
 - Never commit credentials, personal resume data, generated resumes or databases.
+- If an API key is pasted into chat, rotate it through the provider console before final deployment.
 - Use only free and open-source frameworks and local LLM infrastructure.
 - The planned default runtime is Ollama with a configurable local model.
 - Commercial inference providers are not a default or automatic fallback.

@@ -73,12 +73,12 @@ def generate_pdf(resume: dict[str, Any]) -> tuple[bytes, str]:
     )
     story: list[Any] = []
     contact = document.contact
-    name = str(contact.get("full_name") or "")
+    name = contact.full_name
     story.append(Paragraph(html.escape(name), title_style))
     contact_parts = [
-        str(contact.get("email") or ""),
-        str(contact.get("phone") or ""),
-        str(contact.get("location") or ""),
+        contact.email,
+        contact.phone or "",
+        contact.location or "",
     ]
     story.append(
         Paragraph(
@@ -188,12 +188,12 @@ def generate_docx(resume: dict[str, Any]) -> tuple[bytes, str]:
     contact = document.contact
     title = word.add_paragraph()
     title.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    title.add_run(str(contact.get("full_name") or "")).bold = True
+    title.add_run(contact.full_name).bold = True
     title.style = "Title"
     contact_parts = [
-        str(contact.get("email") or ""),
-        str(contact.get("phone") or ""),
-        str(contact.get("location") or ""),
+        contact.email,
+        contact.phone or "",
+        contact.location or "",
     ]
     word.add_paragraph(" | ".join(part for part in contact_parts if part))
 

@@ -3,6 +3,7 @@ import time
 
 from app.agents.base import BaseAgent
 from app.agents.inputs import ProfileAnalyzerInput
+from app.agents.privacy import minimize_profile_for_external_provider
 from app.agents.prompts import PROFILE_SYSTEM
 from app.agents.schemas import AgentExecutionMetadata, ProfileAnalysis
 from app.llm.schemas import StructuredRequest
@@ -22,7 +23,7 @@ class ProfileAnalyzerAgent(BaseAgent[ProfileAnalyzerInput, ProfileAnalysis]):
         correlation_id: str,
     ) -> tuple[ProfileAnalysis, AgentExecutionMetadata]:
         agent_duration_seconds.labels(self.name)
-        profile = input_data.profile
+        profile = minimize_profile_for_external_provider(input_data.profile)
         employment = profile.get("employment", [])
         experience_years = calculate_experience_years(employment)
         compact = {

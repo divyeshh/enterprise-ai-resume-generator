@@ -3,6 +3,7 @@ import time
 
 from app.agents.base import BaseAgent
 from app.agents.inputs import ReviewerInput
+from app.agents.privacy import minimize_profile_for_external_provider
 from app.agents.prompts import REVIEWER_SYSTEM
 from app.agents.schemas import AgentExecutionMetadata, FactualIssue, ReviewResult
 from app.llm.schemas import StructuredRequest
@@ -21,7 +22,9 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
         correlation_id: str,
     ) -> tuple[ReviewResult, AgentExecutionMetadata]:
         compact = {
-            "candidate_profile": input_data.profile,
+            "candidate_profile": minimize_profile_for_external_provider(
+                input_data.profile
+            ),
             "job_description": input_data.job_description,
             "resume_document": input_data.resume_document,
             "retrieved_guidance": input_data.retrieved_guidance or {},
@@ -36,6 +39,25 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
             )
         )
         result = response.value
+        source_backed_issue_codes = {
+            "unsupported_employment",
+            "unsupported_education",
+            "unsupported_achievements",
+            "unsupported_project",
+            "unsupported_skills",
+            "unsupported_technical_skill",
+            "unsupported_achievement",
+        }
+        result = result.model_copy(
+            update={
+                "factual_issues": [
+                    issue
+                    for issue in result.factual_issues
+                    if issue.code.lower().strip().replace("-", "_")
+                    not in source_backed_issue_codes
+                ]
+            }
+        )
         valid_ids = {
             str(entry.get("id"))
             for section in (
@@ -136,6 +158,14 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
                     }
                 )
                 break
+        blocking = any(
+            issue.severity == "blocking"
+            for issue in result.factual_issues
+        )
+        if not blocking:
+            pass
+        else:
+            result = result.model_copy(update={"approved": False})
         result_metadata = AgentExecutionMetadata(
             agent=self.name,
             provider=response.provider,

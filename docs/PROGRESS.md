@@ -2,9 +2,31 @@
 
 ## Current phase
 
-**Phase 9 — Enterprise Observability and Monitoring**
+**Phase 11 — Groq Cloud Provider and Generation Stabilization**
 
 Status: Complete
+
+## Phase 11 live Groq evidence
+
+- Groq provider is preferred and Ollama remains selectable.
+- Both `openai/gpt-oss-20b` and `openai/gpt-oss-120b` were available.
+- Final 20b benchmark: 0.484 seconds, 256 input and 106 output tokens.
+- Final 120b benchmark: 0.484 seconds, 256 input and 106 output tokens.
+- Account probe: 100 requests, 96 remaining, 8,000 TPM, 7,905 remaining.
+- Live generation status: `completed`.
+- Live generation duration: 11.687 seconds.
+- Live LLM calls: 4.
+- Live provider retries: 0.
+- Live completed revisions: 0.
+- ATS alignment: 52.5 internal heuristic.
+- PDF export: 2,252 bytes.
+- DOCX export: 37,075 bytes.
+- Reviewer: approved; factual issues: warning-level synthetic verification
+  limitations.
+- PDF export: 2,252 bytes.
+- DOCX export: 37,075 bytes.
+
+Ollama was stopped during the Groq benchmark and live run.
 
 ## Phase 10 implementation evidence
 

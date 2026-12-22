@@ -4,10 +4,18 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.candidate import (
     CertificationEntry,
+    ContactInformation,
     EducationEntry,
     EmploymentEntry,
     ProjectEntry,
 )
+
+
+class AdditionalSection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=100)
+    items: list[str] = Field(default_factory=list, max_length=100)
 
 
 class SkillCategory(BaseModel):
@@ -80,7 +88,7 @@ class ResumeDocument(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     schema_version: Literal["1.0"] = "1.0"
-    contact: dict = Field(min_length=1)
+    contact: ContactInformation
     target_role: str = Field(min_length=1, max_length=300)
     professional_summary: str | None = Field(default=None, max_length=4000)
     technical_skills: list[SkillCategory] = Field(default_factory=list, max_length=30)
@@ -92,7 +100,7 @@ class ResumeDocument(BaseModel):
         max_length=50,
     )
     achievements: list[str] = Field(default_factory=list, max_length=50)
-    additional_sections: dict[str, list[str]] = Field(
+    additional_sections: list[AdditionalSection] = Field(
         default_factory=dict,
         max_length=30,
     )

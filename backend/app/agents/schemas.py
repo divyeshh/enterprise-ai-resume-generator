@@ -17,10 +17,20 @@ class AgentExecutionMetadata(BaseModel):
     retry_count: int = Field(default=0, ge=0)
 
 
+class ProfileSkillCategory(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    category: str = Field(min_length=1, max_length=100)
+    skills: list[str] = Field(default_factory=list, max_length=100)
+
+
 class ProfileAnalysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    technical_skills: dict[str, list[str]] = Field(default_factory=dict, max_length=30)
+    technical_skills: list[ProfileSkillCategory] = Field(
+        default_factory=list,
+        max_length=30,
+    )
     experience_years: float = Field(default=0, ge=0, le=100)
     experience_level: Literal["entry", "mid", "senior", "lead", "executive"]
     relevant_domains: list[str] = Field(default_factory=list, max_length=50)

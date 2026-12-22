@@ -1,8 +1,11 @@
 import json
 import time
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from app.agents.base import BaseAgent
 from app.agents.inputs import ResumeWriterInput
+from app.agents.privacy import minimize_profile_for_external_provider
 from app.agents.prompts import WRITER_SYSTEM
 from app.agents.schemas import AgentExecutionMetadata
 from app.llm.schemas import StructuredRequest
@@ -14,6 +17,12 @@ from app.schemas.candidate import CandidateProfileData
 from app.schemas.resume import ResumeDocument, SkillCategory
 
 
+class SummaryOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    professional_summary: str = Field(min_length=1, max_length=4000)
+
+
 class ResumeWriterAgent(BaseAgent[ResumeWriterInput, ResumeDocument]):
     name = "resume_writer"
 
@@ -22,19 +31,15 @@ class ResumeWriterAgent(BaseAgent[ResumeWriterInput, ResumeDocument]):
         input_data: ResumeWriterInput,
         correlation_id: str,
     ) -> tuple[ResumeDocument, AgentExecutionMetadata]:
-        profile = input_data.profile
-        contact = profile.get("contact", {})
+        profile = minimize_profile_for_external_provider(input_data.profile)
+        source_profile = CandidateProfileData.model_validate(
+            input_data.profile
+        )
         career = profile.get("career_preferences", {})
         compact = {
-            "contact": contact,
             "target_role": career.get("target_role"),
-            "professional_summary": profile.get("professional_summary"),
-            "technical_skills": profile.get("technical_skills", {}),
-            "employment": profile.get("employment", []),
-            "projects": profile.get("projects", []),
-            "education": profile.get("education", []),
-            "certifications": profile.get("certifications", []),
-            "achievements": profile.get("achievements", []),
+            "supported_summary": source_profile.professional_summary,
+            "technical_skills": source_profile.technical_skills,
             "profile_analysis": input_data.profile_analysis,
             "ats_analysis": input_data.ats_analysis,
             "reviewer_feedback": input_data.reviewer_feedback,
@@ -45,12 +50,10 @@ class ResumeWriterAgent(BaseAgent[ResumeWriterInput, ResumeDocument]):
             StructuredRequest(
                 system_prompt=WRITER_SYSTEM,
                 user_prompt=json.dumps(compact, ensure_ascii=False),
-                output_model=ResumeDocument,
+                output_model=SummaryOutput,
                 correlation_id=correlation_id,
             )
         )
-        document = response.value
-        source_profile = CandidateProfileData.model_validate(profile)
         source_achievements = [
             achievement.description
             for achievement in source_profile.achievements
@@ -59,20 +62,20 @@ class ResumeWriterAgent(BaseAgent[ResumeWriterInput, ResumeDocument]):
             SkillCategory(category=category, skills=skills)
             for category, skills in source_profile.technical_skills.items()
         ]
-        document = document.model_copy(
-            update={
-                "contact": contact,
-                "target_role": career.get("target_role")
-                or document.target_role,
-                "professional_summary": source_profile.professional_summary,
-                "technical_skills": source_skill_categories,
-                "employment": source_profile.employment,
-                "education": source_profile.education,
-                "certifications": source_profile.certifications,
-                "projects": source_profile.projects,
-                "achievements": source_achievements,
-                "additional_sections": {},
-            }
+        document = ResumeDocument(
+            contact=source_profile.contact,
+            target_role=(
+                career.get("target_role")
+                or "General Professional"
+            ),
+            professional_summary=source_profile.professional_summary,
+            technical_skills=source_skill_categories,
+            employment=source_profile.employment,
+            education=source_profile.education,
+            certifications=source_profile.certifications,
+            projects=source_profile.projects,
+            achievements=source_achievements,
+            additional_sections=[],
         )
         result_metadata = AgentExecutionMetadata(
             agent=self.name,

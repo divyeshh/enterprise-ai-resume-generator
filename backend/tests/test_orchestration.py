@@ -11,7 +11,6 @@ from app.agents.schemas import (
 )
 from app.llm.mock_provider import MockLLMProvider
 from app.orchestration.workflow import ResumeGenerationWorkflow
-from app.schemas.resume import ResumeDocument
 
 PROFILE = {
     "contact": {
@@ -58,7 +57,9 @@ def profile_response() -> str:
     return ProfileAnalysis(
         experience_years=2.0,
         experience_level="mid",
-        technical_skills={"Languages": ["Python", "SQL"]},
+        technical_skills=[
+            {"category": "Languages", "skills": ["Python", "SQL"]}
+        ],
         evidence_references=[],
     ).model_dump_json()
 
@@ -86,16 +87,13 @@ def ats_response() -> str:
 
 
 def resume_response() -> str:
-    return ResumeDocument(
-        contact=PROFILE["contact"],
-        target_role="Senior Python Engineer",
-        professional_summary="Synthetic software engineer.",
-        technical_skills=[],
-        employment=[],
-        projects=[],
-        education=[],
-        certifications=[],
-    ).model_dump_json()
+    return json.dumps(
+        {
+            "professional_summary": (
+                "Software engineer with synthetic experience."
+            )
+        }
+    )
 
 
 def review_response(approved: bool = True) -> str:
@@ -194,7 +192,10 @@ async def test_writer_failure_preserves_last_valid_draft() -> None:
     }
     result = await workflow.writer_node(state)
     assert result["generation_status"] == "needs_review"
-    assert result["last_valid_resume_document"]["schema_version"] == "1.0"
+    assert (
+        result["last_valid_resume_document"]["professional_summary"]
+        == "Software engineer with synthetic experience."
+    )
 
 
 @pytest.mark.anyio

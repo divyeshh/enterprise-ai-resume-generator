@@ -2,6 +2,7 @@ from fastapi import Request
 
 from app.core.config import Settings
 from app.llm.base import LLMProvider
+from app.llm.groq_provider import GroqProvider
 from app.llm.mock_provider import MockLLMProvider
 from app.llm.ollama_provider import OllamaProvider
 
@@ -11,6 +12,8 @@ def create_llm_provider(settings: Settings) -> LLMProvider:
         return MockLLMProvider(model="mock-model")
     if settings.llm_provider == "ollama":
         return OllamaProvider(settings)
+    if settings.llm_provider == "groq":
+        return GroqProvider(settings)
     raise ValueError("Unsupported LLM provider")
 
 

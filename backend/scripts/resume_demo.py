@@ -1,14 +1,20 @@
+import asyncio
 import json
 import os
 import tempfile
 import time
 
+from dotenv import dotenv_values
+
 PASSWORD = "SyntheticDemo123!"
 
 
 def main() -> int:
-    if os.getenv("LLM_PROVIDER") != "ollama":
-        print("Set LLM_PROVIDER=ollama for live demonstration.")
+    root = __import__("pathlib").Path(__file__).resolve().parents[2]
+    env_values = dotenv_values(root / ".env")
+    provider = os.getenv("LLM_PROVIDER") or env_values.get("LLM_PROVIDER")
+    if provider not in {"groq", "ollama"}:
+        print("Set LLM_PROVIDER=groq or LLM_PROVIDER=ollama for live demonstration.")
         return 2
 
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -106,6 +112,41 @@ def main() -> int:
                 if result.status_code == 200:
                     body = result.json()
                     if body["generation_status"] not in {"pending", "running"}:
+                        export_result = None
+                        if body["generation_status"] == "completed":
+                            from app.export.mcp_client import MCPClientService
+
+                            mcp = MCPClientService(timeout_seconds=30)
+                            pdf = asyncio.run(
+                                mcp.export_document(
+                                    tool_name="generate_resume_pdf",
+                                    resume=body["resume_json"],
+                                    template_id="ats_professional",
+                                    correlation_id=body["id"],
+                                )
+                            )
+                            docx = asyncio.run(
+                                mcp.export_document(
+                                    tool_name="generate_resume_docx",
+                                    resume=body["resume_json"],
+                                    template_id="ats_professional",
+                                    correlation_id=body["id"],
+                                )
+                            )
+                            output_dir = root = __import__("pathlib").Path(
+                                __file__
+                            ).resolve().parents[2] / "generated_documents"
+                            output_dir.mkdir(parents=True, exist_ok=True)
+                            (output_dir / "live_groq_resume.pdf").write_bytes(
+                                pdf["bytes"]
+                            )
+                            (output_dir / "live_groq_resume.docx").write_bytes(
+                                docx["bytes"]
+                            )
+                            export_result = {
+                                "pdf_size": len(pdf["bytes"]),
+                                "docx_size": len(docx["bytes"]),
+                            }
                         print(
                             json.dumps(
                                 {
@@ -121,6 +162,7 @@ def main() -> int:
                                     "execution_metadata": body.get(
                                         "execution_metadata"
                                     ),
+                                    "export": export_result,
                                 },
                                 indent=2,
                             )

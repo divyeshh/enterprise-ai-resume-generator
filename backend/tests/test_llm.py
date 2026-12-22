@@ -103,7 +103,10 @@ def test_provider_factory_is_explicit() -> None:
 
 @pytest.mark.anyio
 async def test_ollama_request_construction_and_text_parsing() -> None:
-    settings = Settings(llm_provider="ollama")
+    settings = Settings(
+        llm_provider="ollama",
+        llm_model="qwen2.5:7b",
+    )
 
     async def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/api/chat"

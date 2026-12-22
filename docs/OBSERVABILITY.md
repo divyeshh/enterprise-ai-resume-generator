@@ -39,6 +39,18 @@ The main metric families include:
 Labels are bounded and never contain emails, user IDs, resume IDs, prompts or
 candidate text.
 
+## Groq provider metrics
+
+Groq provider calls use bounded provider/model labels and expose:
+
+- request count and duration;
+- input and output token totals;
+- retry count;
+- structured-output success/failure.
+
+The provider never exports API keys or prompt content. Groq reasoning tokens
+are provider-reported usage when returned and are not synthesized by this app.
+
 ## Start monitoring
 
 ```powershell

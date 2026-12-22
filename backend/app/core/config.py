@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import model_validator
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     """Environment-based application settings."""
 
     app_name: str = "ResumeForge AI"
-    app_version: str = "1.0.0"
+    app_version: str = "1.1.0"
     environment: str = "development"
     debug: bool = False
     database_url: str = f"sqlite:///{PROJECT_ROOT / 'data' / 'resumeforge.db'}"
@@ -21,17 +21,23 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     max_request_body_bytes: int = 1_048_576
     rate_limit_per_minute: int = 5
-    llm_provider: str = "ollama"
-    llm_model: str = "qwen2.5:7b"
+    llm_provider: str = "groq"
+    llm_model: str = "openai/gpt-oss-20b"
     ollama_base_url: str = "http://localhost:11434"
     llm_temperature: float = 0.2
     llm_context_window: int = 4096
     llm_timeout: float = 180.0
     llm_connect_timeout: float = 10.0
-    llm_max_output_tokens: int = 1024
+    llm_max_output_tokens: int = 2048
     llm_max_retries: int = 2
     llm_max_concurrent_requests: int = 1
     llm_keep_alive: str = "10m"
+    groq_api_key: SecretStr | None = None
+    groq_base_url: str | None = None
+    groq_requests_per_minute: int = 100
+    groq_tokens_per_minute: int = 8000
+    groq_requests_per_day: int = 100
+    groq_tokens_per_day: int = 200000
     generation_max_revisions: int = 2
     generation_llm_call_budget: int = 12
     generation_deadline_seconds: float = 900
@@ -52,8 +58,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
-        if self.llm_provider not in {"ollama", "mock"}:
-            raise ValueError("LLM_PROVIDER must be 'ollama' or 'mock'")
+        if self.llm_provider not in {"ollama", "groq", "mock"}:
+            raise ValueError("LLM_PROVIDER must be 'ollama', 'groq', or 'mock'")
         if self.llm_temperature < 0 or self.llm_temperature > 2:
             raise ValueError("LLM_TEMPERATURE must be between 0 and 2")
         if self.llm_context_window < 512:
