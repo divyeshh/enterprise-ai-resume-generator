@@ -12,7 +12,11 @@ import JobsPage from "./pages/JobsPage";
 import GeneratePage from "./pages/GeneratePage";
 import ResumesPage from "./pages/ResumesPage";
 import ResumeDetailPage from "./pages/ResumeDetailPage";
-import AdminPage, { AdminDashboard } from "./pages/AdminPage";
+import AdminPage, {
+  AdminDashboard,
+  GenerationActivityPage,
+  AuditLogsPage,
+} from "./pages/AdminPage";
 import HealthPage from "./pages/HealthPage";
 import MonitoringPage from "./pages/MonitoringPage";
 
@@ -78,6 +82,22 @@ function AppRoutes() {
           element={
             <ProtectedRoute adminOnly>
               <MonitoringPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="admin/activity"
+          element={
+            <ProtectedRoute adminOnly>
+              <GenerationActivityPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="admin/audit"
+          element={
+            <ProtectedRoute adminOnly>
+              <AuditLogsPage />
             </ProtectedRoute>
           }
         />

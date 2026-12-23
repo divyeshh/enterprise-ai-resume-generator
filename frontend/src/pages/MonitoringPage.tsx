@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { healthApi, monitoringApi } from "../api/resources";
+import { adminApi, healthApi, monitoringApi } from "../api/resources";
 import ErrorMessage from "../components/ErrorMessage";
 import type { MonitoringRange } from "../types";
 
@@ -145,6 +145,8 @@ function readiness(value: boolean | undefined): string {
 
 export default function MonitoringPage() {
   const [range, setRange] = useState<MonitoringRange>("1h");
+  const [ragMessage, setRagMessage] = useState("");
+  const [ragLoading, setRagLoading] = useState(false);
   const monitoring = useQuery({
     queryKey: ["monitoring", range],
     queryFn: () => monitoringApi.get(range),
@@ -189,8 +191,28 @@ export default function MonitoringPage() {
             </select>
           </label>
           <button className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm" onClick={() => { void monitoring.refetch(); void mcp.refetch(); }} disabled={monitoring.isFetching}>Refresh</button>
+          <button
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm"
+            disabled={ragLoading}
+            onClick={async () => {
+              setRagLoading(true);
+              setRagMessage("");
+              try {
+                const result = await adminApi.reingestKnowledge();
+                setRagMessage(`Re-ingested ${String(result.document_count)} documents and ${String(result.chunk_count)} chunks.`);
+                await monitoring.refetch();
+              } catch (error) {
+                setRagMessage(error instanceof Error ? error.message : "Knowledge re-ingestion failed.");
+              } finally {
+                setRagLoading(false);
+              }
+            }}
+          >
+            {ragLoading ? "Re-ingesting..." : "Re-ingest RAG"}
+          </button>
         </div>
       </div>
+      {ragMessage && <p role="status" className="text-sm text-slate-600">{ragMessage}</p>}
       {monitoring.isLoading && <p role="status">Loading monitoring data...</p>}
       {monitoring.error && <ErrorMessage message="Monitoring data could not be loaded. Normal application use is unaffected." />}
       {snapshot?.status === "unavailable" && <ErrorMessage message="Prometheus is unavailable. Metrics and alerts cannot be retrieved." />}

@@ -25,7 +25,9 @@ const userLinks = [
 
 const adminLinks = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/admin", label: "Administration", icon: ShieldCheck },
+  { to: "/admin", label: "User Management", icon: Users },
+  { to: "/admin/activity", label: "Generation Activity", icon: Activity },
+  { to: "/admin/audit", label: "Audit Logs", icon: ShieldCheck },
   { to: "/monitoring", label: "Monitoring", icon: Activity },
   { to: "/health", label: "System Health", icon: Activity },
 ];

@@ -121,10 +121,30 @@ export const resumesApi = {
 
 export const adminApi = {
   listUsers: () => apiRequest<User[]>("/api/v1/admin/users"),
+  overview: () =>
+    apiRequest<Record<string, number>>("/api/v1/admin/overview"),
+  generationActivity: (status?: string, offset = 0, limit = 20) =>
+    apiRequest<Record<string, unknown>[]>(
+      `/api/v1/admin/generation-activity?offset=${offset}&limit=${limit}${status ? `&status=${encodeURIComponent(status)}` : ""}`,
+    ),
+  auditEvents: (eventType?: string, outcome?: string, offset = 0, limit = 20) =>
+    apiRequest<Record<string, unknown>[]>(
+      `/api/v1/admin/audit-events?offset=${offset}&limit=${limit}${eventType ? `&event_type=${encodeURIComponent(eventType)}` : ""}${outcome ? `&outcome=${encodeURIComponent(outcome)}` : ""}`,
+    ),
+  reingestKnowledge: () =>
+    apiRequest<Record<string, number | string>>("/api/v1/admin/rag/reingest", {
+      method: "POST",
+      timeoutMs: 180_000,
+    }),
   setApproval: (id: string, isApproved: boolean) =>
     apiRequest<User>(`/api/v1/admin/users/${id}/approval`, {
       method: "PATCH",
       body: { is_approved: isApproved },
+    }),
+  setActivation: (id: string, isActive: boolean) =>
+    apiRequest<User>(`/api/v1/admin/users/${id}/activation`, {
+      method: "PATCH",
+      body: { is_active: isActive },
     }),
 };
 

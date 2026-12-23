@@ -8,6 +8,7 @@ from app.core.config import get_settings
 from app.core.middleware import rate_limiter
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.session import get_db
+from app.models.domain import AuditEvent
 from app.models.user import User, UserRole
 from app.observability.metrics import auth_events_total
 from app.schemas.auth import (
@@ -18,6 +19,27 @@ from app.schemas.auth import (
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+
+def record_login_audit(
+    db: Session,
+    *,
+    actor_id: str | None,
+    event_type: str,
+    outcome: str,
+    correlation_id: str | None,
+    metadata: dict,
+) -> None:
+    db.add(
+        AuditEvent(
+            actor_id=actor_id,
+            target_id=actor_id,
+            event_type=event_type,
+            outcome=outcome,
+            correlation_id=correlation_id,
+            metadata_json=metadata,
+        )
+    )
 
 
 def user_response(user: User) -> UserResponse:
@@ -95,6 +117,15 @@ def register(
         correlation_id=getattr(request.state, "correlation_id", None),
         status="created",
     )
+    record_login_audit(
+        db,
+        actor_id=user.id,
+        event_type="user_registered",
+        outcome="success",
+        correlation_id=getattr(request.state, "correlation_id", None),
+        metadata={"role": "user"},
+    )
+    db.commit()
     return user_response(user)
 
 
@@ -128,6 +159,15 @@ def login(
             correlation_id=getattr(request.state, "correlation_id", None),
             status="failed",
         )
+        record_login_audit(
+            db,
+            actor_id=user.id if user else None,
+            event_type="login",
+            outcome="failure",
+            correlation_id=getattr(request.state, "correlation_id", None),
+            metadata={"reason": "invalid_credentials"},
+        )
+        db.commit()
         auth_events_total.labels("login", "failure").inc()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -164,5 +204,14 @@ def login(
         correlation_id=getattr(request.state, "correlation_id", None),
         status="success",
     )
+    record_login_audit(
+        db,
+        actor_id=user.id,
+        event_type="login",
+        outcome="success",
+        correlation_id=getattr(request.state, "correlation_id", None),
+        metadata={"role": user.role.value},
+    )
+    db.commit()
     auth_events_total.labels("login", "success").inc()
     return TokenResponse(access_token=create_access_token(user.id, user.role.value))

@@ -10,7 +10,14 @@ import { AdminDashboard } from "../pages/AdminPage";
 import type { User } from "../types";
 
 vi.mock("../app/auth-context", () => ({ useAuth: vi.fn() }));
-vi.mock("../api/resources", () => ({ adminApi: { listUsers: vi.fn(), setApproval: vi.fn() } }));
+vi.mock("../api/resources", () => ({
+  adminApi: {
+    listUsers: vi.fn(),
+    setApproval: vi.fn(),
+    setActivation: vi.fn(),
+    overview: vi.fn(),
+  },
+}));
 
 const user: User = {
   id: "synthetic-user", full_name: "Synthetic User", email: "synthetic@example.com",
@@ -46,9 +53,19 @@ test("administrators have operational navigation without personal resume links",
 
 test("administrator dashboard shows user statistics rather than resume counts", async () => {
   vi.mocked(adminApi.listUsers).mockResolvedValue([user, { ...user, id: "pending", is_approved: false }]);
+  vi.mocked(adminApi.overview).mockResolvedValue({
+    total_users: 2,
+    approved_users: 1,
+    pending_users: 1,
+    inactive_users: 0,
+    total_resumes: 3,
+    completed_generations: 1,
+    failed_generations: 1,
+    needs_review_generations: 1,
+    active_generations: 0,
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><MemoryRouter><AdminDashboard /></MemoryRouter></QueryClientProvider>);
-  expect(await screen.findByText("Awaiting approval")).toBeInTheDocument();
-  expect(screen.getByText("Active users")).toBeInTheDocument();
-  expect(screen.queryByText("Resumes")).not.toBeInTheDocument();
+  expect(await screen.findByText("Pending approval")).toBeInTheDocument();
+  expect(screen.getByText("Generated resumes")).toBeInTheDocument();
 });

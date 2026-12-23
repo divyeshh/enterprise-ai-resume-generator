@@ -11,7 +11,7 @@ export default function HealthPage() {
 
   const cards = [
     { title: "Application", data: general.data, status: general.data?.status ?? "loading" },
-    { title: "Ollama / LLM", data: llm.data, status: llm.data?.ready ? "completed" : "failed" },
+    { title: "Groq / LLM", data: llm.data, status: llm.data?.ready ? "completed" : "failed" },
     { title: "RAG", data: rag.data, status: rag.data?.ready ? "completed" : "failed" },
     { title: "MCP", data: mcp.data, status: mcp.data?.ready ? "completed" : "failed" },
   ];

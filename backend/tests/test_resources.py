@@ -371,3 +371,50 @@ def test_internal_resume_creation_rejects_cross_user_resources(
         pass
     else:
         raise AssertionError("Cross-user resume creation unexpectedly succeeded")
+
+
+def test_admin_overview_and_activity_are_role_restricted(client, db_session) -> None:
+    admin = approved_user(db_session, "checkpoint-admin@example.com", UserRole.ADMIN)
+    regular = approved_user(db_session, "checkpoint-user@example.com")
+    admin_headers = auth_headers(client, "checkpoint-admin@example.com")
+    regular_headers = auth_headers(client, "checkpoint-user@example.com")
+
+    regular_overview = client.get(
+        "/api/v1/admin/overview",
+        headers=regular_headers,
+    )
+    assert regular_overview.status_code == 403
+    overview = client.get("/api/v1/admin/overview", headers=admin_headers)
+    assert overview.status_code == 200
+    assert overview.json()["total_users"] >= 2
+
+    activity = client.get(
+        "/api/v1/admin/generation-activity",
+        headers=admin_headers,
+    )
+    assert activity.status_code == 200
+    assert isinstance(activity.json(), list)
+
+    audit = client.get("/api/v1/admin/audit-events", headers=admin_headers)
+    assert audit.status_code == 200
+    assert isinstance(audit.json(), list)
+
+    self_deactivate = client.patch(
+        f"/api/v1/admin/users/{admin.id}/activation",
+        headers=admin_headers,
+        json={"is_active": False},
+    )
+    assert self_deactivate.status_code == 409
+
+    deactivated = client.patch(
+        f"/api/v1/admin/users/{regular.id}/activation",
+        headers=admin_headers,
+        json={"is_active": False},
+    )
+    assert deactivated.status_code == 200
+
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "checkpoint-user@example.com", "password": VALID_PASSWORD},
+    )
+    assert login.status_code == 403

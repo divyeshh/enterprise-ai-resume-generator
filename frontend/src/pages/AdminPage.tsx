@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
@@ -6,11 +7,24 @@ import StatusBadge from "../components/StatusBadge";
 
 export function AdminDashboard() {
   const users = useQuery({ queryKey: ["admin-users"], queryFn: adminApi.listUsers });
+  const overview = useQuery({ queryKey: ["admin-overview"], queryFn: adminApi.overview });
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Administration Dashboard</h1>
+      <h1 className="text-2xl font-bold">Administrator Overview</h1>
       {users.isLoading && <p>Loading user statistics...</p>}
       {users.isError && <p role="alert">User statistics are unavailable.</p>}
+      {overview.data && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          ["Registered users", overview.data.total_users],
+          ["Approved users", overview.data.approved_users],
+          ["Pending approval", overview.data.pending_users],
+          ["Inactive users", overview.data.inactive_users],
+          ["Generated resumes", overview.data.total_resumes],
+          ["Completed", overview.data.completed_generations],
+          ["Failed", overview.data.failed_generations],
+          ["Needs review", overview.data.needs_review_generations],
+        ].map(([label, count]) => <div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-3xl font-bold">{String(count)}</p></div>)}
+      </div>}
       {users.data && <div className="grid gap-4 sm:grid-cols-3">
         {[
           { label: "Users", count: users.data.length },
@@ -20,6 +34,8 @@ export function AdminDashboard() {
       </div>}
       <div className="flex flex-wrap gap-3">
         <Link className="rounded-lg bg-indigo-600 px-4 py-2 text-white" to="/admin">Manage users</Link>
+        <Link className="rounded-lg border border-slate-300 px-4 py-2" to="/admin/activity">Generation activity</Link>
+        <Link className="rounded-lg border border-slate-300 px-4 py-2" to="/admin/audit">Audit logs</Link>
         <Link className="rounded-lg border border-slate-300 px-4 py-2" to="/monitoring">View monitoring</Link>
       </div>
     </div>
@@ -32,6 +48,11 @@ export default function AdminPage() {
   const approval = useMutation({
     mutationFn: ({ id, approved }: { id: string; approved: boolean }) =>
       adminApi.setApproval(id, approved),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-users"] }),
+  });
+  const activation = useMutation({
+    mutationFn: ({ id, active }: { id: string; active: boolean }) =>
+      adminApi.setActivation(id, active),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-users"] }),
   });
 
@@ -53,9 +74,87 @@ export default function AdminPage() {
               >
                 {user.is_approved ? "Revoke approval" : "Approve"}
               </button>
+              <button
+                className="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700"
+                onClick={() => {
+                  if (!window.confirm(user.is_active ? "Deactivate this account?" : "Activate this account?")) return;
+                  activation.mutate({ id: user.id, active: !user.is_active });
+                }}
+              >
+                {user.is_active ? "Deactivate" : "Activate"}
+              </button>
             </div>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+export function GenerationActivityPage() {
+  const [status, setStatus] = useState("");
+  const activity = useQuery({
+    queryKey: ["admin-generation-activity", status],
+    queryFn: () => adminApi.generationActivity(status || undefined, 0, 50),
+  });
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">Generation Activity</h1>
+      <label className="text-sm">Status
+        <select className="ml-2 rounded-lg border border-slate-300 p-2" value={status} onChange={(event) => setStatus(event.target.value)}>
+          <option value="">All</option>
+          <option value="completed">Completed</option>
+          <option value="failed">Failed</option>
+          <option value="needs_review">Needs review</option>
+          <option value="running">Running</option>
+        </select>
+      </label>
+      {activity.isLoading && <p>Loading activity...</p>}
+      {activity.isError && <p role="alert">Generation activity is unavailable.</p>}
+      <div className="space-y-3">
+        {activity.data?.map((item) => (
+          <article key={String(item.id)} className="rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-semibold">{String(item.title)}</p>
+                <p className="text-sm text-slate-500">{String(item.status)} · {String(item.provider ?? "N/A")} / {String(item.model ?? "N/A")}</p>
+              </div>
+              <p className="text-sm">{item.duration_seconds == null ? "Duration N/A" : `${String(item.duration_seconds)} s`}</p>
+            </div>
+            <p className="mt-2 text-sm text-slate-600">
+              Logical calls: {String(item.llm_call_count)} · Provider requests: {String(item.outbound_request_count)} · Retries: {String(item.retry_count)} · Repairs: {String(item.repair_attempt_count)} · Revisions: {String(item.completed_revisions)} / {String(item.revision_count)}
+            </p>
+          </article>
+        ))}
+        {activity.data?.length === 0 && <p className="text-sm text-slate-500">No generation activity matches this filter.</p>}
+      </div>
+    </div>
+  );
+}
+
+export function AuditLogsPage() {
+  const audit = useQuery({
+    queryKey: ["admin-audit-events"],
+    queryFn: () => adminApi.auditEvents(undefined, undefined, 0, 100),
+  });
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">Audit Logs</h1>
+      {audit.isLoading && <p>Loading audit events...</p>}
+      {audit.isError && <p role="alert">Audit events are unavailable.</p>}
+      <div className="space-y-3">
+        {audit.data?.map((event) => (
+          <article key={String(event.id)} className="rounded-xl border border-slate-200 bg-white p-4">
+            <p className="font-semibold">{String(event.event_type)}</p>
+            <p className="text-sm text-slate-500">
+              Outcome: {String(event.outcome)} · Actor: {String(event.actor_id ?? "N/A")}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {event.created_at ? new Date(String(event.created_at)).toLocaleString() : "N/A"}
+            </p>
+          </article>
+        ))}
+        {audit.data?.length === 0 && <p className="text-sm text-slate-500">No audit events have been recorded.</p>}
       </div>
     </div>
   );

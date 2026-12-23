@@ -57,3 +57,6 @@ class UserResponse(BaseModel):
 class ApprovalRequest(BaseModel):
     is_approved: bool
 
+
+class ActivationRequest(BaseModel):
+    is_active: bool
