@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, DateTime, Enum, ForeignKey, Index, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Enum, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -28,6 +28,17 @@ class CandidateProfile(Base):
     )
     title: Mapped[str] = mapped_column(String(300), nullable=False)
     profile_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    is_master: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        index=True,
+    )
+    is_archived: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -131,6 +142,11 @@ class Resume(Base):
         index=True,
     )
     resume_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    template_id: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default="ats_professional",
+    )
     ats_evaluation: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     review_results: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     failure_info: Mapped[dict | None] = mapped_column(JSON, nullable=True)
@@ -162,4 +178,40 @@ class Resume(Base):
     __table_args__ = (
         Index("ix_resumes_user_status", "user_id", "generation_status"),
         Index("ix_resumes_user_created", "user_id", "created_at"),
+    )
+
+
+class ResumeVersion(Base):
+    __tablename__ = "resume_versions"
+
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    resume_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("resumes.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    change_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    resume_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    ats_evaluation: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    review_results: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    template_id: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default="ats_professional",
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
     )

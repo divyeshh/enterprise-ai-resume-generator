@@ -96,6 +96,7 @@ export default function ProfilesPage() {
   }, [blocker]);
   const queryClient = useQueryClient();
   const profiles = useQuery({ queryKey: ["profiles"], queryFn: () => profilesApi.list(0, 100) });
+  const master = useQuery({ queryKey: ["master-profile"], queryFn: () => profilesApi.master(), retry: false });
   const save = useMutation({
     mutationFn: (payload: ProfileDraft) => editing ? profilesApi.update(editing.id, payload) : profilesApi.create(payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["profiles"] }),
@@ -150,8 +151,15 @@ export default function ProfilesPage() {
   const submit = async (payload: ProfileDraft): Promise<boolean> => {
     setError(""); setMessage("");
     try {
-      await save.mutateAsync(payload);
-      setMessage(editing ? "Profile updated successfully." : "Profile created successfully.");
+      if (master.data) {
+        await profilesApi.update(master.data.id, payload);
+        await queryClient.invalidateQueries({ queryKey: ["master-profile"] });
+        await queryClient.invalidateQueries({ queryKey: ["profiles"] });
+        setMessage("My Profile updated successfully.");
+      } else {
+        await save.mutateAsync(payload);
+        setMessage(editing ? "Profile updated successfully." : "Master profile created successfully.");
+      }
       reset();
       return true;
     } catch (err) {
@@ -159,13 +167,14 @@ export default function ProfilesPage() {
       return false;
     }
   };
-  const filtered = profiles.data?.filter((profile) => {
+  const visibleProfiles = master.data ? [master.data] : profiles.data?.filter((profile) => profile.is_master) ?? [];
+  const filtered = visibleProfiles.filter((profile) => {
     const candidate = text(record(profile.profile.contact).full_name);
     return `${profile.title} ${candidate} ${text(record(profile.profile.career_preferences).target_role)}`.toLowerCase().includes(query.toLowerCase());
   });
 
   return <div className="space-y-6">
-    <h1 className="text-2xl font-bold">Candidate Profiles</h1>
+    <h1 className="text-2xl font-bold">My Profile</h1>
     {message && <p role="status" className="text-sm text-emerald-700">{message}</p>}
     {error && <ErrorMessage message={error} />}
     <div className="grid items-start gap-6 lg:grid-cols-2">
@@ -187,12 +196,12 @@ export default function ProfilesPage() {
             {overview.suggestions.length > 0 && <p className="text-sm text-slate-600">{overview.suggestions.join("; ")}</p>}
             <div className="flex gap-2">
               <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" onClick={() => edit(profile)} aria-label={`Edit ${profile.title}`}>View / Edit</button>
-              <button className="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700" disabled={remove.isPending} onClick={async () => {
+              {!profile.is_master && <button className="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700" disabled={remove.isPending} onClick={async () => {
                 if (!window.confirm(`Delete profile "${profile.title}"?`)) return;
                 setError(""); setMessage("");
                 try { await remove.mutateAsync(profile.id); if (editing?.id === profile.id) reset(); setMessage("Profile deleted."); }
                 catch (err) { setError(err instanceof Error ? err.message : "Could not delete profile"); }
-              }} aria-label={`Delete ${profile.title}`}>Delete</button>
+              }} aria-label={`Delete ${profile.title}`}>Delete</button>}
             </div>
           </article>;
         })}
@@ -237,9 +246,9 @@ export default function ProfilesPage() {
           </select>
         </label>}
         <ProfileForm
-          key={formKey}
-          initial={importDraft ?? (editing ? { title: editing.title, profile: editing.profile } : newProfile())}
-          editing={creationMode === "upload" ? !!updateExistingId : !!editing}
+          key={`${formKey}-${master.data?.id ?? "new"}`}
+          initial={importDraft ?? (editing ? { title: editing.title, profile: editing.profile } : master.data ? { title: master.data.title, profile: master.data.profile } : newProfile())}
+          editing={creationMode === "upload" ? !!updateExistingId : !!master.data || !!editing}
           pending={save.isPending}
           onSave={async (payload) => {
             if (creationMode === "upload" && updateExistingId) {

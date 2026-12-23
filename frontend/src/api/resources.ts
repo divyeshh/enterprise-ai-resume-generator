@@ -14,6 +14,8 @@ export const profilesApi = {
     }),
   delete: (id: string) =>
     apiRequest<void>(`/api/v1/profiles/${id}`, { method: "DELETE" }),
+  master: () =>
+    apiRequest<Profile>("/api/v1/profiles/master"),
   importResume: (file: File) => {
     const form = new FormData();
     form.append("file", file);
@@ -54,26 +56,65 @@ export const resumesApi = {
   get: (id: string) => apiRequest<Resume>(`/api/v1/resumes/${id}`),
   delete: (id: string) =>
     apiRequest<void>(`/api/v1/resumes/${id}`, { method: "DELETE" }),
-  generate: (candidateProfileId: string, jobDescriptionId: string, title?: string) =>
+  edit: (id: string, resume: unknown, templateId = "ats_professional") =>
+    apiRequest<Resume>(`/api/v1/resumes/${id}/content?template_id=${templateId}`, {
+      method: "PATCH",
+      body: resume,
+      timeoutMs: 60_000,
+    }),
+  versions: (id: string) =>
+    apiRequest<import("../types").ResumeVersion[]>(
+      `/api/v1/resumes/${id}/versions`,
+    ),
+  restoreVersion: (id: string, versionId: string) =>
+    apiRequest<Resume>(
+      `/api/v1/resumes/${id}/versions/${versionId}/restore`,
+      { method: "POST" },
+    ),
+  generate: (
+    options: {
+      candidateProfileId?: string;
+      jobDescriptionId?: string;
+      jobTitle?: string;
+      company?: string;
+      location?: string;
+      rawJobDescription?: string;
+      resumeTitle?: string;
+      templateId?: string;
+    },
+  ) =>
     apiRequest<{ generation_id: string; status: string }>(
       "/api/v1/resumes/generate",
       {
         method: "POST",
         body: {
-          candidate_profile_id: candidateProfileId,
-          job_description_id: jobDescriptionId,
-          resume_title: title,
+          candidate_profile_id: options.candidateProfileId,
+          job_description_id: options.jobDescriptionId,
+          job_title: options.jobTitle,
+          company: options.company,
+          location: options.location,
+          raw_job_description: options.rawJobDescription,
+          resume_title: options.resumeTitle,
+          template_id: options.templateId ?? "ats_professional",
         },
       },
     ),
-  exportPdf: (id: string, acknowledgeReview = false) =>
+  exportPdf: (
+    id: string,
+    acknowledgeReview = false,
+    templateId = "ats_professional",
+  ) =>
     apiRequest<Blob>(
-      `/api/v1/resumes/${id}/export/pdf?acknowledge_review=${acknowledgeReview}`,
+      `/api/v1/resumes/${id}/export/pdf?acknowledge_review=${acknowledgeReview}&template_id=${templateId}`,
       { responseType: "blob", timeoutMs: 60_000 },
     ),
-  exportDocx: (id: string, acknowledgeReview = false) =>
+  exportDocx: (
+    id: string,
+    acknowledgeReview = false,
+    templateId = "ats_professional",
+  ) =>
     apiRequest<Blob>(
-      `/api/v1/resumes/${id}/export/docx?acknowledge_review=${acknowledgeReview}`,
+      `/api/v1/resumes/${id}/export/docx?acknowledge_review=${acknowledgeReview}&template_id=${templateId}`,
       { responseType: "blob", timeoutMs: 60_000 },
     ),
 };

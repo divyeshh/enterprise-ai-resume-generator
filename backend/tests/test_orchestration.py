@@ -110,9 +110,7 @@ def review_response(approved: bool = True) -> str:
 
 @pytest.mark.anyio
 async def test_groq_reviewer_uses_deterministic_validation() -> None:
-    provider = MockLLMProvider(
-        structured_responses=["not valid json"]
-    )
+    provider = MockLLMProvider(structured_responses=["not valid json"])
     provider.provider_name = "groq"
     provider.model = "openai/gpt-oss-20b"
     agent = ReviewerAgent(provider)

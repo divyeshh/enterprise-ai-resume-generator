@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 
 import { resumesApi } from "../api/resources";
@@ -48,12 +48,29 @@ export default function ResumeDetailPage() {
   const { resumeId = "" } = useParams();
   const [acknowledgeReview, setAcknowledgeReview] = useState(false);
   const [downloadError, setDownloadError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [draftDocument, setDraftDocument] = useState<Record<string, unknown> | null>(null);
+  const [templateId, setTemplateId] = useState("ats_professional");
+  const queryClient = useQueryClient();
   const resume = useQuery({
     queryKey: ["resume", resumeId],
     queryFn: () => resumesApi.get(resumeId),
     refetchInterval: (query) => {
       const status = query.state.data?.generation_status;
       return status === "pending" || status === "running" ? 4000 : false;
+    },
+  });
+  const versions = useQuery({
+    queryKey: ["resume-versions", resumeId],
+    queryFn: () => resumesApi.versions(resumeId),
+  });
+  const editMutation = useMutation({
+    mutationFn: () =>
+      resumesApi.edit(resumeId, draftDocument, templateId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["resume", resumeId] });
+      queryClient.invalidateQueries({ queryKey: ["resume-versions", resumeId] });
+      setEditing(false);
     },
   });
 
@@ -63,8 +80,16 @@ export default function ResumeDetailPage() {
     try {
       const blob =
         format === "pdf"
-          ? await resumesApi.exportPdf(resumeId, acknowledgeReview)
-          : await resumesApi.exportDocx(resumeId, acknowledgeReview);
+          ? await resumesApi.exportPdf(
+              resumeId,
+              acknowledgeReview,
+              data.template_id ?? "ats_professional",
+            )
+          : await resumesApi.exportDocx(
+              resumeId,
+              acknowledgeReview,
+              data.template_id ?? "ats_professional",
+            );
       downloadBlob(blob, `${resume.data?.title ?? "resume"}.${format}`);
     } catch (error) {
       setDownloadError(error instanceof Error ? error.message : "Download failed");
@@ -131,12 +156,73 @@ export default function ResumeDetailPage() {
 
       {data.generation_status !== "pending" && data.generation_status !== "running" && data.generation_status !== "failed" && document && (
         <div className="flex gap-3">
+          <button onClick={() => {
+            setDraftDocument(structuredClone(document));
+            setTemplateId(data.template_id ?? "ats_professional");
+            setEditing(true);
+          }} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold">
+            Edit Resume
+          </button>
+          <button onClick={() => {
+            setDraftDocument(structuredClone(document));
+            setTemplateId(data.template_id ?? "ats_professional");
+            setEditing(true);
+          }} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold">
+            Improve Resume
+          </button>
           <button disabled={!canDownload} onClick={() => download("pdf")} className="focus-ring inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
             <Download size={16} /> Download PDF
           </button>
           <button disabled={!canDownload} onClick={() => download("docx")} className="focus-ring inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold disabled:opacity-50">
             <Download size={16} /> Download DOCX
           </button>
+        </div>
+      )}
+
+      {editing && draftDocument && (
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="font-semibold">Edit Resume</h2>
+          <p className="mt-1 text-sm text-slate-500">Master profile facts remain unchanged. New claims require separate profile verification.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <label className="text-sm">Professional headline
+              <input className="mt-1 w-full rounded-lg border border-slate-300 p-2" value={text(draftDocument.target_role)} onChange={(event) => setDraftDocument({ ...draftDocument, target_role: event.target.value })} />
+            </label>
+            <label className="text-sm">Template
+              <select className="mt-1 w-full rounded-lg border border-slate-300 p-2" value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
+                <option value="ats_professional">ATS Professional</option>
+                <option value="classic_professional">Classic Professional</option>
+                <option value="modern_technical">Modern Technical</option>
+                <option value="compact_professional">Compact Professional</option>
+              </select>
+            </label>
+          </div>
+          <label className="mt-4 block text-sm">Professional summary
+            <textarea className="mt-1 min-h-28 w-full rounded-lg border border-slate-300 p-2" value={typeof draftDocument.professional_summary === "string" ? draftDocument.professional_summary : ""} onChange={(event) => setDraftDocument({ ...draftDocument, professional_summary: event.target.value })} />
+          </label>
+          <div className="mt-4 flex gap-3">
+            <button className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white" onClick={() => editMutation.mutate()} disabled={editMutation.isPending}>
+              {editMutation.isPending ? "Saving…" : "Save New Version"}
+            </button>
+            <button className="rounded-lg border border-slate-300 px-4 py-2 text-sm" onClick={() => setEditing(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {versions.data && versions.data.length > 0 && (
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="font-semibold">Version History</h2>
+          <div className="mt-3 space-y-2">
+            {versions.data.slice(0, 10).map((version) => (
+              <div key={version.id} className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 text-sm">
+                <span>{version.change_type.replaceAll("_", " ")} · {new Date(version.created_at).toLocaleString()}</span>
+                <button className="rounded-lg border border-slate-300 px-3 py-1.5" onClick={async () => {
+                  await resumesApi.restoreVersion(resumeId, version.id);
+                  queryClient.invalidateQueries({ queryKey: ["resume", resumeId] });
+                  queryClient.invalidateQueries({ queryKey: ["resume-versions", resumeId] });
+                }}>Restore</button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -224,14 +310,17 @@ export default function ResumeDetailPage() {
                 <p className="mt-1 text-xs text-slate-500">Internal job alignment, not an employer ATS score.</p>
                 {ats.historical_derived === true && <p className="mt-2 text-xs text-slate-600">Recalculated from the historical snapshot; the original record is unchanged.</p>}
                 {ats.assessment_version === "evidence-v2" && record(ats.score_categories) && (
-                  <div className="mt-3 space-y-1">
-                    {Object.entries(record(ats.score_categories) ?? {}).filter(([name]) => name !== "resume_optimization" && name !== "resume_quality").map(([name, category]) => {
-                      const details = record(category);
-                      return <p key={name} className="text-xs text-slate-600">
-                        {name.replaceAll("_", " ")}: {text(details?.coverage)} / 100 ({text(details?.contribution)} weighted points)
-                      </p>;
-                    })}
-                  </div>
+                      <details className="mt-3 rounded-lg border border-slate-100 p-3 text-xs text-slate-600">
+                        <summary className="cursor-pointer font-medium">Advanced assessment details</summary>
+                        <div className="mt-2 space-y-1">
+                          {Object.entries(record(ats.score_categories) ?? {}).filter(([name]) => name !== "resume_optimization" && name !== "resume_quality").map(([name, category]) => {
+                            const details = record(category);
+                            return <p key={name}>
+                              {name.replaceAll("_", " ")}: {text(details?.coverage)} / 100
+                            </p>;
+                          })}
+                        </div>
+                      </details>
                 )}
                 {(["required", "preferred"] as const).map((priority) => {
                   const coverage = record(ats[`${priority}_coverage`]);
@@ -239,16 +328,19 @@ export default function ResumeDetailPage() {
                 })}
                 {(["matched", "partially_matched", "missing", "uncertain"] as const).map((status) => {
                   const items = records(ats.requirements).filter((item) => item.status === status);
-                  return items.length > 0 && <section key={status} className="mt-3 text-sm">
-                    <h3 className="font-semibold capitalize">{status} requirements</h3>
+                  if (status === "matched") return items.length > 0 && <section key={status} className="mt-3 text-sm">
+                    <h3 className="font-semibold">Matched skills</h3>
+                    <div className="mt-2 flex flex-wrap gap-2">{items.map((item) => <span key={text(item.identifier)} className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800">{text(item.requirement)}</span>)}</div>
+                  </section>;
+                  if (status === "missing" || status === "partially_matched" || status === "uncertain") return items.length > 0 && <section key={status} className="mt-3 text-sm">
+                    <h3 className="font-semibold">{status === "missing" ? "Areas to improve" : status === "partially_matched" ? "Add specific details" : "Could not verify"}</h3>
                     <ul className="mt-1 space-y-2">{items.map((item) => <li key={text(item.identifier)}>
                       <p>{text(item.requirement)} ({text(item.priority)})</p>
                       <p className="text-xs text-slate-600">{text(item.explanation)}</p>
-                      {strings(item.evidence).map((evidence) => <p key={evidence} className="text-xs text-slate-600">{evidence}</p>)}
                     </li>)}</ul>
                   </section>;
                 })}
-                {text(ats.score_explanation) && <p className="mt-3 text-xs text-slate-600">{text(ats.score_explanation)}</p>}
+                {ats.assessment_version !== "evidence-v2" && text(ats.score_explanation) && <p className="mt-3 text-xs text-slate-600">{text(ats.score_explanation)}</p>}
               </div>
             ) : <p className="mt-3 text-sm text-slate-500">{text(ats?.validation_error) || (ats ? "Historical ATS assessment has not been validated." : "ATS evaluation unavailable.")}</p>}
           </div>

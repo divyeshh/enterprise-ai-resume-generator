@@ -17,7 +17,7 @@ export default function DashboardPage() {
     active: list.filter((item) => item.generation_status === "pending" || item.generation_status === "running").length,
   };
   const cards = [
-    { label: "Candidate Profiles", value: profiles.data?.length ?? 0, icon: Users, to: "/profiles" },
+    { label: "My Profile", value: profiles.data?.length ? 1 : 0, icon: Users, to: "/profiles" },
     { label: "Saved Jobs", value: jobs.data?.length ?? 0, icon: BriefcaseBusiness, to: "/jobs" },
     { label: "Completed Resumes", value: counts.completed, icon: FileText, to: "/resumes" },
   ];
@@ -30,7 +30,7 @@ export default function DashboardPage() {
           <h1 className="mt-1 text-2xl font-bold text-slate-950">Dashboard</h1>
         </div>
         <Link className="focus-ring inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white" to="/generate">
-          <WandSparkles size={17} /> Generate Resume
+          <WandSparkles size={17} /> Create Resume
         </Link>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">

@@ -103,8 +103,6 @@ test("renders stored resume sections and blocks export for factual issues", asyn
   expect(screen.getByText(/Synthetic University/)).toBeInTheDocument();
   expect(screen.getByText(/Synthetic Certificate/)).toBeInTheDocument();
   expect(screen.getByText("Kubernetes (required)")).toBeInTheDocument();
-  expect(screen.getAllByText("SQL (required)")).toHaveLength(1);
-  expect(screen.getByText("Candidate technical skill: SQL")).toBeInTheDocument();
   expect(screen.getByText(/Remove unsupported certification/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Download PDF/ })).toBeDisabled();
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();

@@ -21,6 +21,26 @@ from app.services.resume_import import ResumeImportError, import_resume_document
 router = APIRouter(prefix="/profiles", tags=["Candidate Profiles"])
 
 
+@router.get("/master", response_model=CandidateProfileResponse)
+def get_master_profile(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> CandidateProfileResponse:
+    profile = db.scalar(
+        select(CandidateProfile).where(
+            CandidateProfile.user_id == current_user.id,
+            CandidateProfile.is_master.is_(True),
+            CandidateProfile.is_archived.is_(False),
+        )
+    )
+    if profile is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Master profile not found",
+        )
+    return response_from_profile(profile)
+
+
 @router.post("/import")
 async def import_profile_document(
     file: UploadFile = File(...),
@@ -67,6 +87,8 @@ def response_from_profile(profile: CandidateProfile) -> CandidateProfileResponse
         id=profile.id,
         title=profile.title,
         profile=CandidateProfileData.model_validate(profile.profile_json),
+        is_master=profile.is_master,
+        is_archived=profile.is_archived,
         created_at=profile.created_at,
         updated_at=profile.updated_at,
     )
@@ -82,10 +104,24 @@ def create_profile(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> CandidateProfileResponse:
+    existing = db.scalar(
+        select(CandidateProfile).where(
+            CandidateProfile.user_id == current_user.id,
+            CandidateProfile.is_master.is_(True),
+            CandidateProfile.is_archived.is_(False),
+        )
+    )
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A master profile already exists. Update My Profile instead.",
+        )
     profile = CandidateProfile(
         user_id=current_user.id,
         title=payload.title,
         profile_json=payload.profile.model_dump(mode="json"),
+        is_master=True,
+        is_archived=False,
     )
     db.add(profile)
     db.commit()
@@ -148,6 +184,11 @@ def update_profile(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Profile not found",
         )
+    if not profile.is_master and not profile.is_archived:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only the master profile can be updated",
+        )
 
     if payload.title is not None:
         profile.title = payload.title
@@ -183,6 +224,11 @@ def delete_profile(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Profile not found",
+        )
+    if profile.is_master:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The master profile cannot be deleted",
         )
     referenced = db.scalar(
         select(func.count())

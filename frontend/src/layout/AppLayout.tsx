@@ -17,10 +17,10 @@ import { useAuth } from "../app/auth-context";
 
 const userLinks = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/profiles", label: "Candidate Profiles", icon: Users },
+  { to: "/profiles", label: "My Profile", icon: Users },
   { to: "/jobs", label: "Job Descriptions", icon: BriefcaseBusiness },
-  { to: "/generate", label: "Generate Resume", icon: WandSparkles },
-  { to: "/resumes", label: "Resume History", icon: FileText },
+  { to: "/generate", label: "Create Resume", icon: WandSparkles },
+  { to: "/resumes", label: "My Resumes", icon: FileText },
 ];
 
 const adminLinks = [

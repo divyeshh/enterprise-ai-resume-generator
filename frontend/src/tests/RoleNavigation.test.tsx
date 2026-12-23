@@ -29,9 +29,9 @@ function renderNavigation(role: User["role"]) {
   render(<MemoryRouter><AppLayout /></MemoryRouter>);
 }
 
-test("regular users have resume navigation without system health", () => {
+test("regular users have My Profile navigation without system health", () => {
   renderNavigation("user");
-  expect(screen.getByRole("link", { name: "Candidate Profiles" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "My Profile" })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "System Health" })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Monitoring" })).not.toBeInTheDocument();
 });
@@ -40,8 +40,8 @@ test("administrators have operational navigation without personal resume links",
   renderNavigation("admin");
   expect(screen.getByRole("link", { name: "System Health" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Monitoring" })).toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Candidate Profiles" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Generate Resume" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "My Profile" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Create Resume" })).not.toBeInTheDocument();
 });
 
 test("administrator dashboard shows user statistics rather than resume counts", async () => {

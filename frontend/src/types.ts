@@ -15,6 +15,8 @@ export type Profile = {
   profile: Record<string, unknown>;
   created_at: string;
   updated_at: string;
+  is_master?: boolean;
+  is_archived?: boolean;
 };
 
 export type Job = {
@@ -35,6 +37,7 @@ export type Resume = {
   candidate_profile_id: string;
   job_description_id: string;
   title: string;
+  template_id?: string;
   generation_status: "pending" | "running" | "completed" | "needs_review" | "failed";
   resume_json: Record<string, unknown> | null;
   ats_evaluation: Record<string, unknown> | null;
@@ -44,6 +47,17 @@ export type Resume = {
   execution_metadata: Record<string, unknown> | null;
   created_at: string;
   updated_at: string;
+};
+
+export type ResumeVersion = {
+  id: string;
+  resume_id: string;
+  change_type: string;
+  resume_json: Record<string, unknown>;
+  ats_evaluation: Record<string, unknown> | null;
+  review_results: Record<string, unknown> | null;
+  template_id: string;
+  created_at: string;
 };
 
 export type MonitoringRange = "5m" | "1h" | "6h" | "24h";

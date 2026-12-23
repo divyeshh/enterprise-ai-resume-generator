@@ -15,11 +15,12 @@ from app.models.domain import (
     JobDescription,
     Resume,
     ResumeGenerationStatus,
+    ResumeVersion,
 )
 from app.models.user import User
 from app.observability.metrics import generation_requests_total
 from app.orchestration.executor import GenerationExecutor
-from app.schemas.domain import ResumeResponse
+from app.schemas.domain import ResumeResponse, ResumeVersionResponse
 from app.schemas.generation import ResumeGenerationRequest
 from app.schemas.resume import ResumeDocument
 from app.services.ats_consistency import validate_ats_analysis
@@ -34,18 +35,52 @@ async def generate_resume(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, str]:
-    profile = db.scalar(
-        select(CandidateProfile).where(
-            CandidateProfile.id == payload.candidate_profile_id,
-            CandidateProfile.user_id == current_user.id,
+    if payload.template_id not in {
+        "ats_professional",
+        "classic_professional",
+        "modern_technical",
+        "compact_professional",
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported resume template",
         )
-    )
-    job = db.scalar(
-        select(JobDescription).where(
-            JobDescription.id == payload.job_description_id,
-            JobDescription.user_id == current_user.id,
+    profile = None
+    if payload.candidate_profile_id:
+        profile = db.scalar(
+            select(CandidateProfile).where(
+                CandidateProfile.id == payload.candidate_profile_id,
+                CandidateProfile.user_id == current_user.id,
+                CandidateProfile.is_master.is_(True),
+            )
         )
-    )
+    else:
+        profile = db.scalar(
+            select(CandidateProfile).where(
+                CandidateProfile.user_id == current_user.id,
+                CandidateProfile.is_master.is_(True),
+                CandidateProfile.is_archived.is_(False),
+            )
+        )
+    job = None
+    if payload.job_description_id:
+        job = db.scalar(
+            select(JobDescription).where(
+                JobDescription.id == payload.job_description_id,
+                JobDescription.user_id == current_user.id,
+            )
+        )
+    elif payload.job_title and payload.raw_job_description:
+        job = JobDescription(
+            user_id=current_user.id,
+            title=payload.job_title,
+            company=payload.company,
+            location=payload.location,
+            raw_description=payload.raw_job_description,
+        )
+        db.add(job)
+        db.commit()
+        db.refresh(job)
     if profile is None or job is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -88,6 +123,7 @@ async def generate_resume(
             candidate_profile_id=profile.id,
             job_description_id=job.id,
             title=payload.resume_title or f"{job.title} Resume",
+            template_id=payload.template_id,
         )
         generation_requests_total.inc()
         executor.submit(resume.id, profile.id, job.id)
@@ -155,6 +191,7 @@ def response_from_resume(resume: Resume) -> ResumeResponse:
         candidate_profile_id=resume.candidate_profile_id,
         job_description_id=resume.job_description_id,
         title=resume.title,
+        template_id=resume.template_id or "ats_professional",
         generation_status=status_value,
         resume_json=resume.resume_json,
         ats_evaluation=ats_evaluation,
@@ -201,6 +238,151 @@ def get_resume(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Resume not found",
         )
+    return response_from_resume(resume)
+
+
+@router.patch("/{resume_id}/content", response_model=ResumeResponse)
+def edit_resume_content(
+    resume_id: str,
+    payload: ResumeDocument,
+    template_id: str = "ats_professional",
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> ResumeResponse:
+    if template_id not in {
+        "ats_professional",
+        "classic_professional",
+        "modern_technical",
+        "compact_professional",
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported resume template",
+        )
+    resume = db.scalar(
+        select(Resume).where(
+            Resume.id == resume_id,
+            Resume.user_id == current_user.id,
+        )
+    )
+    if resume is None:
+        raise HTTPException(status_code=404, detail="Resume not found")
+    if resume.generation_status in {
+        ResumeGenerationStatus.PENDING,
+        ResumeGenerationStatus.RUNNING,
+    }:
+        raise HTTPException(
+            status_code=409,
+            detail="Resume generation is not complete",
+        )
+    version = ResumeVersion(
+        resume_id=resume.id,
+        user_id=current_user.id,
+        change_type="manually_edited",
+        resume_json=payload.model_dump(mode="json"),
+        ats_evaluation=resume.ats_evaluation,
+        review_results=resume.review_results,
+        template_id=template_id,
+    )
+    db.add(version)
+    resume.resume_json = payload.model_dump(mode="json")
+    resume.template_id = template_id
+    resume.generation_status = ResumeGenerationStatus.NEEDS_REVIEW
+    resume.current_stage = "needs_review"
+    resume.review_results = {
+        "approved": False,
+        "quality_assessment": "needs_revision",
+        "factual_issues": [],
+        "formatting_issues": [],
+        "revision_instructions": [
+            "Manually edited content requires factual re-review."
+        ],
+        "evidence_references": [],
+        "remaining_limitations": [
+            "New manual claims may not yet be verified against the master profile."
+        ],
+    }
+    db.commit()
+    db.refresh(resume)
+    return response_from_resume(resume)
+
+
+@router.get("/{resume_id}/versions", response_model=list[ResumeVersionResponse])
+def list_resume_versions(
+    resume_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[ResumeVersionResponse]:
+    resume = db.scalar(
+        select(Resume).where(
+            Resume.id == resume_id,
+            Resume.user_id == current_user.id,
+        )
+    )
+    if resume is None:
+        raise HTTPException(status_code=404, detail="Resume not found")
+    versions = db.scalars(
+        select(ResumeVersion)
+        .where(
+            ResumeVersion.resume_id == resume_id,
+            ResumeVersion.user_id == current_user.id,
+        )
+        .order_by(ResumeVersion.created_at.desc())
+    ).all()
+    return [ResumeVersionResponse.model_validate(v) for v in versions]
+
+
+@router.post(
+    "/{resume_id}/versions/{version_id}/restore", response_model=ResumeResponse
+)
+def restore_resume_version(
+    resume_id: str,
+    version_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> ResumeResponse:
+    resume = db.scalar(
+        select(Resume).where(
+            Resume.id == resume_id,
+            Resume.user_id == current_user.id,
+        )
+    )
+    version = db.scalar(
+        select(ResumeVersion).where(
+            ResumeVersion.id == version_id,
+            ResumeVersion.resume_id == resume_id,
+            ResumeVersion.user_id == current_user.id,
+        )
+    )
+    if resume is None or version is None:
+        raise HTTPException(status_code=404, detail="Resume or version not found")
+    db.add(
+        ResumeVersion(
+            resume_id=resume.id,
+            user_id=current_user.id,
+            change_type="restored",
+            resume_json=resume.resume_json or version.resume_json,
+            ats_evaluation=resume.ats_evaluation,
+            review_results=resume.review_results,
+            template_id=resume.template_id,
+        )
+    )
+    resume.resume_json = version.resume_json
+    resume.template_id = version.template_id
+    resume.ats_evaluation = version.ats_evaluation
+    resume.review_results = version.review_results
+    if version.review_results:
+        try:
+            review = ReviewResult.model_validate(version.review_results)
+            resume.generation_status = (
+                ResumeGenerationStatus.COMPLETED
+                if review.approved_for_completion
+                else ResumeGenerationStatus.NEEDS_REVIEW
+            )
+        except ValidationError:
+            resume.generation_status = ResumeGenerationStatus.NEEDS_REVIEW
+    db.commit()
+    db.refresh(resume)
     return response_from_resume(resume)
 
 
@@ -258,7 +440,12 @@ async def export_resume(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Unsupported export format",
         )
-    if template_id != "ats_professional":
+    if template_id not in {
+        "ats_professional",
+        "classic_professional",
+        "modern_technical",
+        "compact_professional",
+    }:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Unsupported template identifier",

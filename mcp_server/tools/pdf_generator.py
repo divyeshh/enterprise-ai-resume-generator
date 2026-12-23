@@ -4,9 +4,14 @@ from mcp_server.tools.renderer import generate_pdf
 
 
 def generate_resume_pdf(resume: dict, template_id: str = "ats_professional") -> dict:
-    if template_id != "ats_professional":
+    if template_id not in {
+        "ats_professional",
+        "classic_professional",
+        "modern_technical",
+        "compact_professional",
+    }:
         raise ValueError("Unsupported template")
-    data, checksum = generate_pdf(resume)
+    data, checksum = generate_pdf(resume, template_id)
     return {
         "format": "pdf",
         "template_id": template_id,

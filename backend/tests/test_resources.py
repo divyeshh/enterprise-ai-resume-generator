@@ -1,4 +1,3 @@
-
 from app.core.security import hash_password
 from app.models.domain import ResumeGenerationStatus
 from app.models.user import User, UserRole
@@ -83,6 +82,26 @@ def auth_headers(client, email: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {login.json()['access_token']}"}
 
 
+def test_only_one_master_profile_can_exist(client, db_session) -> None:
+    approved_user(db_session, "single-master@example.com")
+    headers = auth_headers(client, "single-master@example.com")
+    first = client.post("/api/v1/profiles", headers=headers, json=PROFILE_PAYLOAD)
+    assert first.status_code == 201
+    assert first.json()["is_master"] is True
+    master = client.get("/api/v1/profiles/master", headers=headers)
+    assert master.status_code == 200
+    assert master.json()["id"] == first.json()["id"]
+    second = client.post(
+        "/api/v1/profiles",
+        headers=headers,
+        json={
+            **PROFILE_PAYLOAD,
+            "title": "Legacy second profile",
+        },
+    )
+    assert second.status_code == 409
+
+
 def test_profile_creation_retrieval_listing_and_delete(client, db_session) -> None:
     approved_user(db_session, "profile-owner@example.com")
     headers = auth_headers(client, "profile-owner@example.com")
@@ -106,11 +125,7 @@ def test_profile_creation_retrieval_listing_and_delete(client, db_session) -> No
     assert retrieved.status_code == 200
 
     deleted = client.delete(f"/api/v1/profiles/{profile_id}", headers=headers)
-    assert deleted.status_code == 204
-    assert client.get(
-        f"/api/v1/profiles/{profile_id}",
-        headers=headers,
-    ).status_code == 404
+    assert deleted.status_code == 409
 
 
 def test_profile_partial_update_and_invalid_data(client, db_session) -> None:
@@ -160,15 +175,21 @@ def test_profile_cross_user_access_is_hidden(client, db_session) -> None:
     )
     profile_id = created.json()["id"]
 
-    assert client.get(
-        f"/api/v1/profiles/{profile_id}",
-        headers=second_headers,
-    ).status_code == 404
-    assert client.patch(
-        f"/api/v1/profiles/{profile_id}",
-        headers=second_headers,
-        json={"title": "Cross-user edit"},
-    ).status_code == 404
+    assert (
+        client.get(
+            f"/api/v1/profiles/{profile_id}",
+            headers=second_headers,
+        ).status_code
+        == 404
+    )
+    assert (
+        client.patch(
+            f"/api/v1/profiles/{profile_id}",
+            headers=second_headers,
+            json={"title": "Cross-user edit"},
+        ).status_code
+        == 404
+    )
 
 
 def test_profile_rejects_invalid_dates_and_urls(client, db_session) -> None:
@@ -220,14 +241,20 @@ def test_job_crud_and_ownership(client, db_session) -> None:
     assert updated.status_code == 200
     assert updated.json()["location"] == "Hybrid"
 
-    assert client.get(
-        f"/api/v1/jobs/{job_id}",
-        headers=other_headers,
-    ).status_code == 404
-    assert client.delete(
-        f"/api/v1/jobs/{job_id}",
-        headers=owner_headers,
-    ).status_code == 204
+    assert (
+        client.get(
+            f"/api/v1/jobs/{job_id}",
+            headers=other_headers,
+        ).status_code
+        == 404
+    )
+    assert (
+        client.delete(
+            f"/api/v1/jobs/{job_id}",
+            headers=owner_headers,
+        ).status_code
+        == 204
+    )
 
 
 def test_job_invalid_size_and_untrusted_fields(client, db_session) -> None:
@@ -276,14 +303,20 @@ def test_profile_job_resume_ownership_and_delete_conflict(
     assert listed.status_code == 200
     assert listed.json()[0]["id"] == resume.id
 
-    assert client.delete(
-        f"/api/v1/profiles/{profile_id}",
-        headers=headers,
-    ).status_code == 409
-    assert client.delete(
-        f"/api/v1/jobs/{job_id}",
-        headers=headers,
-    ).status_code == 409
+    assert (
+        client.delete(
+            f"/api/v1/profiles/{profile_id}",
+            headers=headers,
+        ).status_code
+        == 409
+    )
+    assert (
+        client.delete(
+            f"/api/v1/jobs/{job_id}",
+            headers=headers,
+        ).status_code
+        == 409
+    )
 
     update_resume_status(
         session,
@@ -291,14 +324,20 @@ def test_profile_job_resume_ownership_and_delete_conflict(
         status=ResumeGenerationStatus.COMPLETED,
         resume_json={"schema_version": "1.0"},
     )
-    assert client.get(
-        f"/api/v1/resumes/{resume.id}",
-        headers=headers,
-    ).status_code == 200
-    assert client.delete(
-        f"/api/v1/resumes/{resume.id}",
-        headers=headers,
-    ).status_code == 204
+    assert (
+        client.get(
+            f"/api/v1/resumes/{resume.id}",
+            headers=headers,
+        ).status_code
+        == 200
+    )
+    assert (
+        client.delete(
+            f"/api/v1/resumes/{resume.id}",
+            headers=headers,
+        ).status_code
+        == 204
+    )
 
 
 def test_internal_resume_creation_rejects_cross_user_resources(

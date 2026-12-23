@@ -12,7 +12,7 @@ import ProfilesPage from "../pages/ProfilesPage";
 import type { Job, Profile } from "../types";
 
 vi.mock("../api/resources", () => ({
-  profilesApi: { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), importResume: vi.fn() },
+  profilesApi: { list: vi.fn(), master: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), importResume: vi.fn() },
   jobsApi: { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
 }));
 
@@ -30,6 +30,8 @@ const profile: Profile = {
   },
   created_at: "2026-01-01",
   updated_at: "2026-01-01",
+  is_master: true,
+  is_archived: false,
 };
 const job: Job = {
   id: "job-1",
@@ -55,6 +57,7 @@ function renderPage(page: React.ReactNode) {
 
 beforeEach(() => {
   vi.mocked(profilesApi.list).mockResolvedValue([profile]);
+  vi.mocked(profilesApi.master).mockRejectedValue(new Error("Master profile not found"));
   vi.mocked(jobsApi.list).mockResolvedValue([job]);
   vi.mocked(profilesApi.update).mockResolvedValue(profile);
   vi.mocked(profilesApi.create).mockResolvedValue(profile);

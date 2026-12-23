@@ -30,16 +30,22 @@ def format_date(value: Any) -> str:
     return str(value)
 
 
-def generate_pdf(resume: dict[str, Any]) -> tuple[bytes, str]:
+def generate_pdf(
+    resume: dict[str, Any],
+    template_id: str = "ats_professional",
+) -> tuple[bytes, str]:
     document = validate_resume(resume)
     buffer = BytesIO()
     styles = getSampleStyleSheet()
+    title_size = 17 if template_id == "classic_professional" else 18
+    body_size = 8.5 if template_id == "compact_professional" else 9
+    margin = 0.42 if template_id == "compact_professional" else 0.55
     title_style = ParagraphStyle(
         "ResumeTitle",
         parent=styles["Title"],
         alignment=TA_LEFT,
         fontName="Helvetica-Bold",
-        fontSize=18,
+        fontSize=title_size,
         leading=21,
         spaceAfter=8,
     )
@@ -57,7 +63,7 @@ def generate_pdf(resume: dict[str, Any]) -> tuple[bytes, str]:
         "ResumeBody",
         parent=styles["BodyText"],
         fontName="Helvetica",
-        fontSize=9,
+        fontSize=body_size,
         leading=12,
         wordWrap="CJK",
     )
@@ -65,8 +71,8 @@ def generate_pdf(resume: dict[str, Any]) -> tuple[bytes, str]:
     pdf = SimpleDocTemplate(
         buffer,
         pagesize=LETTER,
-        rightMargin=0.55 * inch,
-        leftMargin=0.55 * inch,
+        rightMargin=margin * inch,
+        leftMargin=margin * inch,
         topMargin=0.45 * inch,
         bottomMargin=0.45 * inch,
         title=document.target_role,
@@ -176,14 +182,18 @@ def generate_pdf(resume: dict[str, Any]) -> tuple[bytes, str]:
     return data, checksum
 
 
-def generate_docx(resume: dict[str, Any]) -> tuple[bytes, str]:
+def generate_docx(
+    resume: dict[str, Any],
+    template_id: str = "ats_professional",
+) -> tuple[bytes, str]:
     document = validate_resume(resume)
     word = Document()
     section = word.sections[0]
-    section.top_margin = Pt(36)
-    section.bottom_margin = Pt(36)
-    section.left_margin = Pt(36)
-    section.right_margin = Pt(36)
+    margin = 28 if template_id == "compact_professional" else 36
+    section.top_margin = Pt(margin)
+    section.bottom_margin = Pt(margin)
+    section.left_margin = Pt(margin)
+    section.right_margin = Pt(margin)
 
     contact = document.contact
     title = word.add_paragraph()

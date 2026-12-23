@@ -51,8 +51,7 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
                         severity="blocking",
                         code="unsupported_professional_summary",
                         message=(
-                            "The resume changed the candidate "
-                            "professional summary."
+                            "The resume changed the candidate professional summary."
                         ),
                     )
                 )

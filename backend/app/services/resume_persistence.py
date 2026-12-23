@@ -16,6 +16,7 @@ def create_resume_generation_record(
     candidate_profile_id: str,
     job_description_id: str,
     title: str,
+    template_id: str = "ats_professional",
 ) -> Resume:
     profile = db.scalar(
         select(CandidateProfile).where(
@@ -37,6 +38,7 @@ def create_resume_generation_record(
         candidate_profile_id=profile.id,
         job_description_id=job.id,
         title=title,
+        template_id=template_id,
         generation_status=ResumeGenerationStatus.PENDING,
         profile_snapshot=profile.profile_json,
         job_snapshot={

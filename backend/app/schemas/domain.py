@@ -11,6 +11,8 @@ class CandidateProfileResponse(BaseModel):
     id: str
     title: str
     profile: CandidateProfileData
+    is_master: bool = False
+    is_archived: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -37,6 +39,7 @@ class ResumeResponse(BaseModel):
     candidate_profile_id: str
     job_description_id: str
     title: str
+    template_id: str = "ats_professional"
     generation_status: str
     resume_json: dict | None = None
     ats_evaluation: dict | None = None
@@ -46,3 +49,16 @@ class ResumeResponse(BaseModel):
     execution_metadata: dict | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class ResumeVersionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    resume_id: str
+    change_type: str
+    resume_json: dict
+    ats_evaluation: dict | None = None
+    review_results: dict | None = None
+    template_id: str
+    created_at: datetime
