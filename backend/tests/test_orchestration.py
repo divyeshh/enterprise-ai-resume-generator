@@ -8,6 +8,7 @@ from app.agents.reviewer_agent import ReviewerAgent
 from app.agents.schemas import (
     ATSAnalysis,
     ATSRequirement,
+    FactualIssue,
     ProfileAnalysis,
     ReviewResult,
 )
@@ -105,6 +106,108 @@ def review_response(approved: bool = True) -> str:
         evidence_references=[],
         remaining_limitations=[],
     ).model_dump_json()
+
+
+@pytest.mark.anyio
+async def test_groq_reviewer_uses_deterministic_validation() -> None:
+    provider = MockLLMProvider(
+        structured_responses=["not valid json"]
+    )
+    provider.provider_name = "groq"
+    provider.model = "openai/gpt-oss-20b"
+    agent = ReviewerAgent(provider)
+    result, metadata = await agent.execute(
+        ReviewerInput(
+            profile=PROFILE,
+            job_description=JOB,
+            resume_document={
+                "contact": PROFILE["contact"],
+                "target_role": "Synthetic Engineer",
+                "professional_summary": PROFILE["professional_summary"],
+                "technical_skills": [
+                    {"category": "Languages", "skills": ["Python", "SQL"]}
+                ],
+                "employment": PROFILE["employment"],
+                "education": [],
+                "certifications": [],
+                "projects": [],
+                "achievements": [],
+            },
+        ),
+        "correlation-deterministic-review",
+    )
+    assert result.approved
+    assert result.quality_assessment == "good"
+    assert metadata.outbound_request_count == 0
+    assert metadata.provider_error_category == "deterministic"
+
+
+@pytest.mark.anyio
+async def test_reviewer_removes_supported_education_and_certification_issues() -> None:
+    review = ReviewResult(
+        approved=False,
+        quality_assessment="needs_revision",
+        factual_issues=[
+            FactualIssue(
+                severity="blocking",
+                code="UNSUPPORTED_EDUCATION",
+                message="Education unsupported",
+            ),
+            FactualIssue(
+                severity="blocking",
+                code="UNSUPPORTED_CERTIFICATION",
+                message="Certification unsupported",
+            ),
+        ],
+        revision_instructions=["Remove unsupported sections"],
+    )
+    provider = MockLLMProvider(structured_responses=[review.model_dump_json()])
+    agent = ReviewerAgent(provider)
+    profile = {
+        **PROFILE,
+        "education": [
+            {
+                "id": "education-1",
+                "institution": "Synthetic University",
+                "degree": "BS",
+            }
+        ],
+        "certifications": [
+            {
+                "id": "certification-1",
+                "name": "Synthetic Certificate",
+                "issuer": "Synthetic Issuer",
+            }
+        ],
+    }
+    result, _ = await agent.execute(
+        ReviewerInput(
+            profile=profile,
+            job_description=JOB,
+            resume_document={
+                "contact": PROFILE["contact"],
+                "professional_summary": PROFILE["professional_summary"],
+                "education": [
+                    {
+                        "institution": "Synthetic University",
+                        "degree": "BS",
+                    }
+                ],
+                "certifications": [
+                    {
+                        "name": "Synthetic Certificate",
+                        "issuer": "Synthetic Issuer",
+                    }
+                ],
+                "technical_skills": [],
+                "achievements": [],
+            },
+        ),
+        "correlation-supported",
+    )
+    assert result.approved
+    assert result.quality_assessment == "good"
+    assert result.factual_issues == []
 
 
 @pytest.mark.anyio

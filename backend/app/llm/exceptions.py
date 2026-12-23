@@ -1,6 +1,10 @@
 class LLMError(Exception):
     """Safe base exception for language model failures."""
 
+    http_status: int | None = None
+    provider_error_code: str | None = None
+    provider_error_category: str | None = None
+
 
 class OllamaUnavailableError(LLMError):
     pass

@@ -125,6 +125,18 @@ llm_failures_total = Counter(
     ("provider", "mode", "failure_category"),
     registry=registry,
 )
+llm_outbound_requests_total = Counter(
+    "resumeforge_llm_outbound_requests_total",
+    "Actual outbound LLM HTTP requests",
+    ("provider", "mode", "outcome"),
+    registry=registry,
+)
+llm_repair_attempts_total = Counter(
+    "resumeforge_llm_repair_attempts_total",
+    "Structured-output repair attempts",
+    ("provider", "failure_category"),
+    registry=registry,
+)
 
 rag_retrievals_total = Counter(
     "resumeforge_rag_retrievals_total",

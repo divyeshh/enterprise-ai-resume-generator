@@ -133,6 +133,10 @@ class ResumeWriterAgent(BaseAgent[ResumeWriterInput, ResumeDocument]):
             retry_count=int(response.metadata.get("retry_count", 0)),
             finish_reason=response.completion_reason,
             reasoning_tokens=response.metadata.get("reasoning_tokens"),
+            outbound_request_count=int(
+                response.metadata.get("outbound_request_count", 1)
+            ),
+            repair_attempt_count=int(response.metadata.get("repair_attempt_count", 0)),
         )
         agent_duration_seconds.labels(self.name).observe(
             result_metadata.duration_seconds

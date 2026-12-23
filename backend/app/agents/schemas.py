@@ -17,6 +17,11 @@ class AgentExecutionMetadata(BaseModel):
     retry_count: int = Field(default=0, ge=0)
     finish_reason: str | None = None
     reasoning_tokens: int | None = Field(default=None, ge=0)
+    outbound_request_count: int = Field(default=0, ge=0)
+    repair_attempt_count: int = Field(default=0, ge=0)
+    http_status: int | None = Field(default=None, ge=100, le=599)
+    provider_error_code: str | None = None
+    provider_error_category: str | None = None
 
 
 class ProfileSkillCategory(BaseModel):
@@ -106,7 +111,7 @@ class ValidatedATSAnalysis(ATSAnalysis):
     historical_derived: bool = False
     candidate_suitability_score: float = Field(default=0, ge=0, le=100)
     resume_optimization_score: float = Field(default=0, ge=0, le=100)
-    resume_quality_score: float = Field(default=0, ge=0, le=100)
+    resume_quality_score: float | None = Field(default=None, ge=0, le=100)
     score_categories: dict[str, dict[str, float | str | int]] = Field(
         default_factory=dict,
         max_length=30,

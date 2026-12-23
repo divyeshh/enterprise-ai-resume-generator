@@ -34,8 +34,10 @@ from app.llm.schemas import (
 from app.observability.metrics import (
     llm_failures_total,
     llm_input_tokens,
+    llm_outbound_requests_total,
     llm_output_tokens,
     llm_rate_limit_events,
+    llm_repair_attempts_total,
     llm_request_duration_seconds,
     llm_requests_total,
     llm_retries_total,
@@ -98,6 +100,11 @@ class GroqProvider(LLMProvider[T], Generic[T]):
         if self.client is None:
             raise AuthenticationError("GROQ_API_KEY is not configured")
         async with self._semaphore:
+            llm_outbound_requests_total.labels(
+                "groq",
+                "structured" if response_format is not None else "text",
+                "attempted",
+            ).inc()
             kwargs: dict = {
                 "model": self.model,
                 "messages": messages,
@@ -142,6 +149,11 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                     completion_reason=response.choices[0].finish_reason,
                 )
                 llm_requests_total.labels("groq", "text", "success").inc()
+                llm_outbound_requests_total.labels(
+                    "groq",
+                    "text",
+                    "success",
+                ).inc()
                 llm_request_duration_seconds.labels("groq", "text").observe(
                     response_value.duration_seconds or 0
                 )
@@ -185,6 +197,11 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                 llm_requests_total.labels("groq", "text", "failure").inc()
                 raise
         llm_requests_total.labels("groq", "text", "failure").inc()
+        llm_outbound_requests_total.labels(
+            "groq",
+            "text",
+            "failure",
+        ).inc()
         raise RetryExhaustedError("Groq inference retries exhausted") from last_error
 
     async def generate_structured(
@@ -309,8 +326,25 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                         "finish_reason": finish_reason,
                         "response_format": "json_schema",
                         "schema_name": schema_name,
+                        "outbound_request_count": attempt + 1,
+                        "repair_attempt_count": attempt,
+                        "http_status": 200,
+                        "provider_error_category": "none",
+                        "prompt_chars": (
+                            len(request.system_prompt) + len(request.user_prompt)
+                        ),
+                        "schema_chars": len(json.dumps(schema, ensure_ascii=True)),
+                        "configured_completion_budget": (
+                            request.max_output_tokens
+                            or self.settings.llm_max_output_tokens
+                        ),
                     },
                 )
+                llm_outbound_requests_total.labels(
+                    "groq",
+                    "structured",
+                    "success",
+                ).inc()
                 llm_requests_total.labels(
                     "groq",
                     "structured",
@@ -351,6 +385,10 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                 await asyncio.sleep(0.5 * (2**attempt))
             except (InvalidJSONError, SchemaValidationError) as exc:
                 last_error = exc
+                llm_repair_attempts_total.labels(
+                    "groq",
+                    exc.__class__.__name__,
+                ).inc()
                 repair_hint = (
                     "Return valid JSON only."
                     if isinstance(exc, InvalidJSONError)
@@ -364,6 +402,11 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                 await asyncio.sleep(0.5 * (2**attempt))
             except (AuthenticationError, NotFoundError) as exc:
                 llm_requests_total.labels("groq", "structured", "failure").inc()
+                llm_outbound_requests_total.labels(
+                    "groq",
+                    "structured",
+                    "failure",
+                ).inc()
                 llm_failures_total.labels(
                     "groq",
                     "structured",
@@ -392,11 +435,20 @@ class GroqProvider(LLMProvider[T], Generic[T]):
             except APIStatusError as exc:
                 llm_requests_total.labels("groq", "structured", "failure").inc()
                 status_code = getattr(exc, "status_code", None)
+                body = getattr(exc, "body", None)
+                provider_code = (
+                    body.get("error", {}).get("code")
+                    if isinstance(body, dict)
+                    else None
+                )
                 category = (
                     "server_error"
                     if status_code and 500 <= status_code < 600
                     else "provider_status"
                 )
+                exc.http_status = status_code
+                exc.provider_error_code = provider_code
+                exc.provider_error_category = category
                 llm_failures_total.labels(
                     "groq",
                     "structured",
@@ -409,10 +461,14 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                     llm_retries_total.labels("groq", "http_5xx").inc()
                     await asyncio.sleep(0.5 * (2**attempt))
                     continue
-                raise InvalidResponseError(
+                raised = InvalidResponseError(
                     "Groq rejected the structured request"
                     + (f" (HTTP {status_code})" if status_code else "")
-                ) from exc
+                )
+                raised.http_status = status_code
+                raised.provider_error_code = provider_code
+                raised.provider_error_category = category
+                raise raised from exc
             except InvalidResponseError as exc:
                 llm_requests_total.labels("groq", "structured", "failure").inc()
                 llm_failures_total.labels(

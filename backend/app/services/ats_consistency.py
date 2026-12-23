@@ -22,6 +22,66 @@ def normalize_requirement(value: str) -> str:
     return ALIASES.get(value, value)
 
 
+def build_deterministic_ats(
+    profile: dict[str, Any],
+    job_description: dict[str, Any],
+) -> ATSAnalysis:
+    text = str(job_description.get("raw_description", ""))
+
+    def extract_section(label: str) -> list[str]:
+        match = re.search(
+            rf"{label}\s*:\s*([^.\n]+)",
+            text,
+            re.I,
+        )
+        if not match:
+            return []
+        block = match.group(1)
+        block = re.split(r"\bpreferred\s*:?", block, maxsplit=1, flags=re.I)[0]
+        parts = re.split(r"\s*(?:,|;|\band\b)\s*", block)
+        return [
+            part.strip().strip(" .")
+            for part in parts
+            if len(part.strip().strip(" .")) >= 2
+        ]
+
+    required = extract_section("required")
+    preferred = extract_section("preferred")
+    if not required:
+        required = [
+            match.strip()
+            for match in re.findall(
+                r"\b(Python|FastAPI|SQL|Redis|PostgreSQL|Kubernetes|AWS|Docker|PyTorch)\b",
+                text,
+                re.I,
+            )
+        ]
+    required = list(dict.fromkeys(normalize_requirement(item) for item in required))
+    preferred = list(dict.fromkeys(normalize_requirement(item) for item in preferred))
+    role = str(job_description.get("title") or "Target role")
+    raw = ATSAnalysis(
+        target_role=role,
+        required_skills=required,
+        preferred_skills=preferred,
+        keywords=required + preferred,
+        responsibilities=[],
+        required_experience_years=None,
+        seniority_level=None,
+        domain_requirements=[],
+        education_requirements=[],
+        certification_requirements=[],
+        matched_requirements=[],
+        missing_requirements=[],
+        strengths=[],
+        tailoring_recommendations=[
+            "Emphasize supported requirements using only candidate evidence."
+        ],
+        alignment_score=0,
+        score_explanation="Deterministic fallback assessment.",
+    )
+    return validate_ats_analysis(raw, profile)
+
+
 def validate_ats_analysis(
     analysis: ATSAnalysis,
     profile: dict[str, Any],

@@ -5,6 +5,7 @@ from app.api.v1.resumes import response_from_resume
 from app.models.domain import Resume, ResumeGenerationStatus
 from app.services.ats_consistency import (
     add_three_score_assessment,
+    build_deterministic_ats,
     normalize_requirement,
     validate_ats_analysis,
 )
@@ -188,6 +189,31 @@ def test_three_scores_are_versioned_bounded_and_explainable() -> None:
     assert 0 <= result.resume_quality_score <= 100
     assert "professional_experience" in result.score_categories
     assert "resume_quality" in result.score_categories
+
+
+def test_deterministic_ats_fallback_is_consistent() -> None:
+    result = build_deterministic_ats(
+        {
+            "technical_skills": {
+                "Languages": ["Python", "SQL"],
+                "Frameworks": ["FastAPI"],
+            }
+        },
+        {
+            "title": "Synthetic Python Engineer",
+            "raw_description": (
+                "Required: Python, FastAPI, SQL, Redis. Preferred: Kubernetes."
+            ),
+        },
+    )
+    assert result.assessment_version == "evidence-v2"
+    assert result.required_coverage["matched"] == 3
+    assert result.required_coverage["missing"] == 0
+    assert result.required_coverage["uncertain"] == 1
+    assert result.preferred_coverage["uncertain"] == 1
+    assert len({item.identifier for item in result.requirements}) == len(
+        result.requirements
+    )
 
 
 def test_historical_result_is_derived_without_changing_original() -> None:

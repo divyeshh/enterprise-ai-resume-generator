@@ -60,6 +60,13 @@ class ProfileAnalyzerAgent(BaseAgent[ProfileAnalyzerInput, ProfileAnalysis]):
             retry_count=int(response.metadata.get("retry_count", 0)),
             finish_reason=response.completion_reason,
             reasoning_tokens=response.metadata.get("reasoning_tokens"),
+            outbound_request_count=int(
+                response.metadata.get("outbound_request_count", 1)
+            ),
+            repair_attempt_count=int(response.metadata.get("repair_attempt_count", 0)),
+            http_status=response.metadata.get("http_status"),
+            provider_error_code=response.metadata.get("provider_error_code"),
+            provider_error_category=response.metadata.get("provider_error_category"),
         )
         agent_duration_seconds.labels(self.name).observe(
             result_metadata.duration_seconds

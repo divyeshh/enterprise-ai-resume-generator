@@ -46,6 +46,21 @@ class ResumeGenerationWorkflow:
     def _metadata(self, state: ResumeGenerationState) -> dict[str, Any]:
         return state.get("execution_metadata", {})
 
+    def _safe_error(self, exc: Exception, message: str) -> dict[str, Any]:
+        error: dict[str, Any] = {
+            "code": exc.__class__.__name__,
+            "message": message,
+        }
+        for name in (
+            "http_status",
+            "provider_error_code",
+            "provider_error_category",
+        ):
+            value = getattr(exc, name, None)
+            if value is not None:
+                error[name] = value
+        return error
+
     def _increment_calls(self, state: ResumeGenerationState) -> int:
         metadata = self._metadata(state)
         calls = int(metadata.get("llm_call_count", 0)) + 1
@@ -129,10 +144,10 @@ class ResumeGenerationWorkflow:
         except Exception as exc:
             state["generation_status"] = "failed"
             state["current_stage"] = "failed"
-            state["safe_error"] = {
-                "code": exc.__class__.__name__,
-                "message": "Profile analysis could not be completed.",
-            }
+            state["safe_error"] = self._safe_error(
+                exc,
+                "Profile analysis could not be completed.",
+            )
         return state
 
     async def ats_node(
@@ -169,10 +184,10 @@ class ResumeGenerationWorkflow:
         except Exception as exc:
             state["generation_status"] = "failed"
             state["current_stage"] = "failed"
-            state["safe_error"] = {
-                "code": exc.__class__.__name__,
-                "message": "ATS analysis could not be completed.",
-            }
+            state["safe_error"] = self._safe_error(
+                exc,
+                "ATS analysis could not be completed.",
+            )
         return state
 
     async def writer_node(
@@ -224,10 +239,10 @@ class ResumeGenerationWorkflow:
             else:
                 state["generation_status"] = "failed"
                 state["current_stage"] = "failed"
-            state["safe_error"] = {
-                "code": exc.__class__.__name__,
-                "message": "Resume generation could not be completed.",
-            }
+            state["safe_error"] = self._safe_error(
+                exc,
+                "Resume generation could not be completed.",
+            )
         return state
 
     async def reviewer_node(
@@ -276,7 +291,7 @@ class ResumeGenerationWorkflow:
                     quality = 60.0
                     final = max(0.0, initial - 10.0)
                 else:
-                    quality = 75.0
+                    quality = None
                     final = min(100.0, initial)
                 ats["resume_quality_score"] = quality
                 ats["resume_optimization_score"] = final
@@ -292,7 +307,7 @@ class ResumeGenerationWorkflow:
                 }
                 categories["resume_quality"] = {
                     "weight": 100,
-                    "coverage": round(quality, 2),
+                    "coverage": (round(quality, 2) if quality is not None else "N/A"),
                     "blocking_issues": 1 if blocking else 0,
                 }
                 state["ats_analysis"] = ats
@@ -314,12 +329,21 @@ class ResumeGenerationWorkflow:
             status = (
                 "needs_review" if state.get("last_valid_resume_document") else "failed"
             )
+            ats = state.get("ats_analysis")
+            if isinstance(ats, dict):
+                ats["resume_quality_score"] = None
+                ats.setdefault("score_categories", {})["resume_quality"] = {
+                    "weight": 100,
+                    "coverage": "N/A",
+                    "blocking_issues": 0,
+                }
+                state["ats_analysis"] = ats
             state["generation_status"] = status
             state["current_stage"] = status
-            state["safe_error"] = {
-                "code": exc.__class__.__name__,
-                "message": "Resume review could not be completed.",
-            }
+            state["safe_error"] = self._safe_error(
+                exc,
+                "Resume review could not be completed.",
+            )
         return state
 
     def route(
@@ -360,6 +384,8 @@ class ResumeGenerationWorkflow:
         state.setdefault("execution_metadata", {})
         state["execution_metadata"].setdefault("llm_call_count", 0)
         state["execution_metadata"].setdefault("retry_count", 0)
+        state["execution_metadata"].setdefault("outbound_request_count", 0)
+        state["execution_metadata"].setdefault("repair_attempt_count", 0)
         state["execution_metadata"].setdefault("revision_count", 0)
         state["execution_metadata"].setdefault("completed_revisions", 0)
         state["execution_metadata"]["started_at"] = now
@@ -374,6 +400,16 @@ class ResumeGenerationWorkflow:
         agent_metadata = state["execution_metadata"].get("agent_metadata", [])
         state["execution_metadata"]["retry_count"] = sum(
             int(item.get("retry_count", 0))
+            for item in agent_metadata
+            if isinstance(item, dict)
+        )
+        state["execution_metadata"]["outbound_request_count"] = sum(
+            int(item.get("outbound_request_count", 0))
+            for item in agent_metadata
+            if isinstance(item, dict)
+        )
+        state["execution_metadata"]["repair_attempt_count"] = sum(
+            int(item.get("repair_attempt_count", 0))
             for item in agent_metadata
             if isinstance(item, dict)
         )
