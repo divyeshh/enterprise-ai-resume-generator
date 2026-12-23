@@ -25,6 +25,8 @@ from app.llm.factory import create_llm_provider, get_llm_provider
 from app.observability.dashboard import PrometheusMonitor
 from app.observability.metrics import (
     metrics_payload,
+    rag_knowledge_documents,
+    rag_vector_chunks,
 )
 from app.observability.middleware import PrometheusMiddleware
 from app.orchestration.executor import GenerationExecutor
@@ -38,6 +40,7 @@ def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
 
     settings = get_settings()
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         provider = getattr(app.state, "llm_provider", None)
@@ -79,6 +82,8 @@ def create_app() -> FastAPI:
                 except Exception:
                     app.state.rag_document_count = 0
                 app.state.rag_chunk_count = store.count()
+                rag_knowledge_documents.set(app.state.rag_document_count)
+                rag_vector_chunks.set(app.state.rag_chunk_count)
             except Exception:
                 app.state.rag_available = False
         executor.retrieval_service = app.state.retrieval_service
@@ -219,9 +224,7 @@ def create_app() -> FastAPI:
         try:
             provider_available = await provider.provider_available()
             model_available = (
-                await provider.model_available()
-                if provider_available
-                else False
+                await provider.model_available() if provider_available else False
             )
         except LLMError:
             provider_available = False
@@ -229,9 +232,7 @@ def create_app() -> FastAPI:
 
         ready = provider_available and model_available
         response_status = (
-            status.HTTP_200_OK
-            if ready
-            else status.HTTP_503_SERVICE_UNAVAILABLE
+            status.HTTP_200_OK if ready else status.HTTP_503_SERVICE_UNAVAILABLE
         )
         payload = {
             "configured_provider": getattr(

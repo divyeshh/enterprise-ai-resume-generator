@@ -21,7 +21,10 @@ class CorrelationAndSecurityMiddleware(BaseHTTPMiddleware):
 
         if request.method in {"POST", "PUT", "PATCH"}:
             content_length = request.headers.get("content-length")
-            if content_length and int(content_length) > settings.max_request_body_bytes:
+            limit = settings.max_request_body_bytes
+            if request.url.path == "/api/v1/profiles/import":
+                limit = settings.max_resume_upload_bytes
+            if content_length and int(content_length) > limit:
                 from fastapi.responses import JSONResponse
 
                 return JSONResponse(

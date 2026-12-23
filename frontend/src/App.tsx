@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 
 import { AuthProvider } from "./app/AuthContext";
 import { useAuth } from "./app/auth-context";
@@ -27,6 +28,16 @@ function HomePage() {
   return user?.role === "admin" ? <AdminDashboard /> : <DashboardPage />;
 }
 
+function LogoutPage() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  useEffect(() => {
+    logout();
+    navigate("/login", { replace: true });
+  }, [logout, navigate]);
+  return <p>Signing out...</p>;
+}
+
 function AppRoutes() {
   const { user } = useAuth();
   return (
@@ -39,6 +50,7 @@ function AppRoutes() {
         path="/register"
         element={user ? <Navigate to="/" replace /> : <RegisterPage />}
       />
+      <Route path="/logout" element={<LogoutPage />} />
       <Route
         element={
           <ProtectedRoute>

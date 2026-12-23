@@ -1,9 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+import asyncio
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
+from app.core.config import get_settings
 from app.db.session import get_db
 from app.models.domain import CandidateProfile, Resume
 from app.models.user import User
@@ -13,8 +16,50 @@ from app.schemas.candidate import (
     CandidateProfileUpdate,
 )
 from app.schemas.domain import CandidateProfileResponse
+from app.services.resume_import import ResumeImportError, import_resume_document
 
 router = APIRouter(prefix="/profiles", tags=["Candidate Profiles"])
+
+
+@router.post("/import")
+async def import_profile_document(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    from app.models.user import UserRole
+
+    if current_user.role != UserRole.USER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator accounts cannot create candidate profiles",
+        )
+    data = bytearray()
+    try:
+        while True:
+            chunk = await file.read(64 * 1024)
+            if not chunk:
+                break
+            data.extend(chunk)
+            if len(data) > get_settings().max_resume_upload_bytes:
+                raise HTTPException(
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    detail="Resume exceeds the 5 MB upload limit",
+                )
+    finally:
+        await file.close()
+    try:
+        return await asyncio.wait_for(
+            asyncio.to_thread(import_resume_document, bytes(data), file.filename),
+            timeout=30,
+        )
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_408_REQUEST_TIMEOUT,
+            detail="Resume processing timed out",
+        ) from exc
+    except ResumeImportError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
 
 
 def response_from_profile(profile: CandidateProfile) -> CandidateProfileResponse:
@@ -140,9 +185,9 @@ def delete_profile(
             detail="Profile not found",
         )
     referenced = db.scalar(
-        select(func.count()).select_from(Resume).where(
-            Resume.candidate_profile_id == profile_id
-        )
+        select(func.count())
+        .select_from(Resume)
+        .where(Resume.candidate_profile_id == profile_id)
     )
     if referenced:
         raise HTTPException(

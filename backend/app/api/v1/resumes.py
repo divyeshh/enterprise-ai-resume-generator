@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agents.schemas import ReviewResult
+from app.agents.schemas import ATSAnalysis, ReviewResult
 from app.core.auth import get_current_user
 from app.db.session import get_db
 from app.export.mcp_client import MCPClientService, MCPExportError
@@ -22,6 +22,7 @@ from app.orchestration.executor import GenerationExecutor
 from app.schemas.domain import ResumeResponse
 from app.schemas.generation import ResumeGenerationRequest
 from app.schemas.resume import ResumeDocument
+from app.services.ats_consistency import validate_ats_analysis
 
 router = APIRouter(prefix="/resumes", tags=["Resumes"])
 
@@ -110,6 +111,29 @@ def response_from_resume(resume: Resume) -> ResumeResponse:
         if review is None or not review.approved_for_completion:
             status_value = ResumeGenerationStatus.NEEDS_REVIEW.value
             current_stage = status_value
+    ats_evaluation = resume.ats_evaluation
+    if ats_evaluation and (
+        not isinstance(ats_evaluation, dict)
+        or ats_evaluation.get("assessment_version") != "consistency-v1"
+    ):
+        try:
+            analysis = ATSAnalysis.model_validate(ats_evaluation)
+            if (
+                not isinstance(resume.profile_snapshot, dict)
+                or not resume.profile_snapshot
+            ):
+                raise ValueError("Candidate snapshot is unavailable")
+            ats_evaluation = validate_ats_analysis(
+                analysis, resume.profile_snapshot, historical=True
+            ).model_dump(mode="json")
+        except (ValidationError, ValueError):
+            ats_evaluation = {
+                "historical_derived": True,
+                "validation_error": (
+                    "This historical ATS assessment cannot be validated "
+                    "against its candidate snapshot."
+                ),
+            }
     return ResumeResponse(
         id=resume.id,
         candidate_profile_id=resume.candidate_profile_id,
@@ -117,7 +141,7 @@ def response_from_resume(resume: Resume) -> ResumeResponse:
         title=resume.title,
         generation_status=status_value,
         resume_json=resume.resume_json,
-        ats_evaluation=resume.ats_evaluation,
+        ats_evaluation=ats_evaluation,
         review_results=resume.review_results,
         failure_info=resume.failure_info,
         current_stage=current_stage,
@@ -231,14 +255,6 @@ async def export_resume(
             status_code=status.HTTP_409_CONFLICT,
             detail="Resume generation is not complete",
         )
-    if (
-        resume.generation_status == ResumeGenerationStatus.NEEDS_REVIEW
-        and not acknowledge_review
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Review acknowledgment is required",
-        )
     if resume.generation_status not in {
         ResumeGenerationStatus.COMPLETED,
         ResumeGenerationStatus.NEEDS_REVIEW,
@@ -260,12 +276,12 @@ async def export_resume(
             detail="Resolve blocking factual issues before export",
         )
     if (
-        resume.generation_status == ResumeGenerationStatus.COMPLETED
-        and not review.approved_for_completion
-    ):
+        resume.generation_status == ResumeGenerationStatus.NEEDS_REVIEW
+        or not review.approved_for_completion
+    ) and not acknowledge_review:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Resume review requires revision before export",
+            detail="Review acknowledgment is required",
         )
     if not resume.resume_json:
         raise HTTPException(

@@ -36,6 +36,7 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
                 user_prompt=json.dumps(compact, ensure_ascii=False),
                 output_model=ReviewResult,
                 correlation_id=correlation_id,
+                max_output_tokens=1024,
             )
         )
         result = response.value
@@ -117,13 +118,17 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
             )
 
         source_certifications = {
-            (str(item.get("name", "")).strip().casefold(),
-             str(item.get("issuer", "")).strip().casefold())
+            (
+                str(item.get("name", "")).strip().casefold(),
+                str(item.get("issuer", "")).strip().casefold(),
+            )
             for item in input_data.profile.get("certifications", [])
         }
         resume_certifications = {
-            (str(item.get("name", "")).strip().casefold(),
-             str(item.get("issuer", "")).strip().casefold())
+            (
+                str(item.get("name", "")).strip().casefold(),
+                str(item.get("issuer", "")).strip().casefold(),
+            )
             for item in input_data.resume_document.get("certifications", [])
         }
         if not resume_certifications.issubset(source_certifications):
@@ -161,10 +166,7 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
                     }
                 )
                 break
-        blocking = any(
-            issue.severity == "blocking"
-            for issue in result.factual_issues
-        )
+        blocking = any(issue.severity == "blocking" for issue in result.factual_issues)
         if (
             blocking
             or not result.approved
@@ -183,11 +185,13 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
                 instructions.append(
                     "Resolve the reviewer findings using only candidate evidence."
                 )
-            result = result.model_copy(update={
-                "approved": False,
-                "quality_assessment": "needs_revision",
-                "revision_instructions": instructions,
-            })
+            result = result.model_copy(
+                update={
+                    "approved": False,
+                    "quality_assessment": "needs_revision",
+                    "revision_instructions": instructions,
+                }
+            )
         result_metadata = AgentExecutionMetadata(
             agent=self.name,
             provider=response.provider,
@@ -195,6 +199,9 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
             duration_seconds=response.duration_seconds or time.monotonic() - started,
             input_tokens=response.input_tokens,
             output_tokens=response.output_tokens,
+            retry_count=int(response.metadata.get("retry_count", 0)),
+            finish_reason=response.completion_reason,
+            reasoning_tokens=response.metadata.get("reasoning_tokens"),
         )
         agent_duration_seconds.labels(self.name).observe(
             result_metadata.duration_seconds

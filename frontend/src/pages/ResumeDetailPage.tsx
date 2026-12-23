@@ -199,17 +199,29 @@ export default function ResumeDetailPage() {
         <aside className="space-y-4">
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <h2 className="font-semibold">ATS Alignment</h2>
-            {ats ? (
+            {ats?.assessment_version === "consistency-v1" ? (
               <div className="mt-3">
                 <p className="text-3xl font-bold text-indigo-700">{String(ats.alignment_score ?? "Unavailable")}</p>
                 <p className="mt-1 text-xs text-slate-500">Internal job alignment, not an employer ATS score.</p>
-                {Array.isArray(ats.missing_requirements) && ats.missing_requirements.length > 0 && (
-                  <p className="mt-3 text-sm"><span className="font-semibold">Missing:</span> {ats.missing_requirements.length} requirement(s)</p>
-                )}
-                {records(ats.matched_requirements).length > 0 && <><p className="mt-3 text-sm font-semibold">Matched requirements</p><BulletList items={records(ats.matched_requirements).map((item) => text(item.requirement)).filter(Boolean)} /></>}
-                {records(ats.missing_requirements).length > 0 && <><p className="mt-3 text-sm font-semibold">Missing requirements</p><BulletList items={records(ats.missing_requirements).map((item) => text(item.requirement)).filter(Boolean)} /></>}
+                {ats.historical_derived === true && <p className="mt-2 text-xs text-slate-600">Recalculated from the historical snapshot; the original record is unchanged.</p>}
+                {(["required", "preferred"] as const).map((priority) => {
+                  const coverage = record(ats[`${priority}_coverage`]);
+                  return <p key={priority} className="mt-2 text-sm capitalize">{priority}: {String(coverage?.matched ?? 0)} / {String(coverage?.total ?? 0)} matched</p>;
+                })}
+                {(["matched", "missing", "uncertain"] as const).map((status) => {
+                  const items = records(ats.requirements).filter((item) => item.status === status);
+                  return items.length > 0 && <section key={status} className="mt-3 text-sm">
+                    <h3 className="font-semibold capitalize">{status} requirements</h3>
+                    <ul className="mt-1 space-y-2">{items.map((item) => <li key={text(item.identifier)}>
+                      <p>{text(item.requirement)} ({text(item.priority)})</p>
+                      <p className="text-xs text-slate-600">{text(item.explanation)}</p>
+                      {strings(item.evidence).map((evidence) => <p key={evidence} className="text-xs text-slate-600">{evidence}</p>)}
+                    </li>)}</ul>
+                  </section>;
+                })}
+                {text(ats.score_explanation) && <p className="mt-3 text-xs text-slate-600">{text(ats.score_explanation)}</p>}
               </div>
-            ) : <p className="mt-3 text-sm text-slate-500">ATS evaluation unavailable.</p>}
+            ) : <p className="mt-3 text-sm text-slate-500">{text(ats?.validation_error) || (ats ? "Historical ATS assessment has not been validated." : "ATS evaluation unavailable.")}</p>}
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <h2 className="font-semibold">Reviewer Findings</h2>

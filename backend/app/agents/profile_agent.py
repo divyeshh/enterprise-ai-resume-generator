@@ -43,6 +43,7 @@ class ProfileAnalyzerAgent(BaseAgent[ProfileAnalyzerInput, ProfileAnalysis]):
                 user_prompt=json.dumps(compact, ensure_ascii=False),
                 output_model=ProfileAnalysis,
                 correlation_id=correlation_id,
+                max_output_tokens=512,
             )
         )
         result_metadata = AgentExecutionMetadata(
@@ -52,6 +53,9 @@ class ProfileAnalyzerAgent(BaseAgent[ProfileAnalyzerInput, ProfileAnalysis]):
             duration_seconds=response.duration_seconds or time.monotonic() - started,
             input_tokens=response.input_tokens,
             output_tokens=response.output_tokens,
+            retry_count=int(response.metadata.get("retry_count", 0)),
+            finish_reason=response.completion_reason,
+            reasoning_tokens=response.metadata.get("reasoning_tokens"),
         )
         agent_duration_seconds.labels(self.name).observe(
             result_metadata.duration_seconds

@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     max_request_body_bytes: int = 1_048_576
+    max_resume_upload_bytes: int = 5_242_880
     rate_limit_per_minute: int = 5
     llm_provider: str = "groq"
     llm_model: str = "openai/gpt-oss-20b"
@@ -77,9 +78,7 @@ class Settings(BaseSettings):
         if not 4 <= self.generation_llm_call_budget <= 30:
             raise ValueError("GENERATION_LLM_CALL_BUDGET must be between 4 and 30")
         if not 30 <= self.generation_deadline_seconds <= 3600:
-            raise ValueError(
-                "GENERATION_DEADLINE_SECONDS must be between 30 and 3600"
-            )
+            raise ValueError("GENERATION_DEADLINE_SECONDS must be between 30 and 3600")
         if not 1 <= self.generation_max_outstanding_jobs <= 20:
             raise ValueError("GENERATION_MAX_OUTSTANDING_JOBS must be between 1 and 20")
         if not 1 <= self.rag_top_k <= 20:

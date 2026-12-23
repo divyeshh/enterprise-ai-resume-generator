@@ -14,6 +14,23 @@ export const profilesApi = {
     }),
   delete: (id: string) =>
     apiRequest<void>(`/api/v1/profiles/${id}`, { method: "DELETE" }),
+  importResume: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return apiRequest<{
+      title: string;
+      source_format: string;
+      profile: Record<string, unknown>;
+      warnings: string[];
+      unclassified_text: string;
+      review_required: boolean;
+      persisted: boolean;
+    }>("/api/v1/profiles/import", {
+      method: "POST",
+      body: form,
+      timeoutMs: 35_000,
+    });
+  },
 };
 
 export const jobsApi = {

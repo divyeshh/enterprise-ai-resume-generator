@@ -77,9 +77,7 @@ class ResumeGenerationWorkflow:
             "included_count": metadata["included_count"],
             "document_ids": metadata["document_ids"],
             "chunk_ids": metadata["chunk_ids"],
-            "retrieval_duration_seconds": metadata[
-                "retrieval_duration_seconds"
-            ],
+            "retrieval_duration_seconds": metadata["retrieval_duration_seconds"],
             "chunks": [
                 {
                     "document_id": result.document_id,
@@ -102,12 +100,10 @@ class ResumeGenerationWorkflow:
         provenance = state.setdefault("retrieval_metadata", {})
         provenance["retrieval_cache_keys"] = list(cache)
         provenance["document_ids"] = sorted(
-            set(provenance.get("document_ids", []))
-            | set(guidance["document_ids"])
+            set(provenance.get("document_ids", [])) | set(guidance["document_ids"])
         )
         provenance["chunk_ids"] = sorted(
-            set(provenance.get("chunk_ids", []))
-            | set(guidance["chunk_ids"])
+            set(provenance.get("chunk_ids", [])) | set(guidance["chunk_ids"])
         )
         return guidance
 
@@ -126,9 +122,7 @@ class ResumeGenerationWorkflow:
                 state["correlation_id"],
             )
             state["profile_analysis"] = result.model_dump(mode="json")
-            all_metadata = state["execution_metadata"].setdefault(
-                "agent_metadata", []
-            )
+            all_metadata = state["execution_metadata"].setdefault("agent_metadata", [])
             all_metadata.append(metadata.model_dump(mode="json"))
         except Exception as exc:
             state["generation_status"] = "failed"
@@ -338,8 +332,12 @@ class ResumeGenerationWorkflow:
         async for result in self.compiled.astream(state, stream_mode="values"):
             state.update(result)
         if "retrieval_metadata" in state:
-            state["execution_metadata"]["retrieval"] = state[
-                "retrieval_metadata"
-            ]
+            state["execution_metadata"]["retrieval"] = state["retrieval_metadata"]
+        agent_metadata = state["execution_metadata"].get("agent_metadata", [])
+        state["execution_metadata"]["retry_count"] = sum(
+            int(item.get("retry_count", 0))
+            for item in agent_metadata
+            if isinstance(item, dict)
+        )
         state["execution_metadata"]["completed_at"] = datetime.now(UTC).isoformat()
         return state

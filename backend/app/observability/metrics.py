@@ -119,6 +119,12 @@ llm_rate_limit_events = Counter(
     ("provider",),
     registry=registry,
 )
+llm_failures_total = Counter(
+    "resumeforge_llm_failures_total",
+    "LLM provider failures",
+    ("provider", "mode", "failure_category"),
+    registry=registry,
+)
 
 rag_retrievals_total = Counter(
     "resumeforge_rag_retrievals_total",

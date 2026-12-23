@@ -32,13 +32,12 @@ const adminLinks = [
 
 export default function AppLayout() {
   const [open, setOpen] = useState(false);
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const links = user?.role === "admin" ? adminLinks : userLinks;
 
   const handleLogout = () => {
-    logout();
-    navigate("/login");
+    navigate("/logout");
   };
 
   return (

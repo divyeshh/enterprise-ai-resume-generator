@@ -11,7 +11,7 @@ from app.observability.metrics import (
     agent_duration_seconds,
     agent_invocations_total,
 )
-from app.services.ats_scoring import keyword_alignment
+from app.services.ats_consistency import validate_ats_analysis
 
 
 class ATSOptimizerAgent(BaseAgent[ATSOptimizerInput, ATSAnalysis]):
@@ -35,41 +35,10 @@ class ATSOptimizerAgent(BaseAgent[ATSOptimizerInput, ATSAnalysis]):
                 user_prompt=json.dumps(compact, ensure_ascii=False),
                 output_model=ATSAnalysis,
                 correlation_id=correlation_id,
+                max_output_tokens=1024,
             )
         )
-        analysis = response.value
-        supported = set(
-            skill.lower()
-            for skills in input_data.profile.get("technical_skills", {}).values()
-            for skill in skills
-        )
-        cleaned_matched = [
-            item
-            for item in analysis.matched_requirements
-            if item.requirement.lower() in supported
-            or any(
-                reference.source_id
-                in {
-                    str(entry.get("id"))
-                    for entry in input_data.profile.get("employment", [])
-                    + input_data.profile.get("projects", [])
-                }
-                for reference in item.evidence_references
-            )
-        ]
-        matched_names = [item.requirement for item in cleaned_matched]
-        score, explanation = keyword_alignment(
-            analysis.required_skills,
-            analysis.preferred_skills,
-            matched_names,
-        )
-        analysis = analysis.model_copy(
-            update={
-                "matched_requirements": cleaned_matched,
-                "alignment_score": score,
-                "score_explanation": explanation,
-            }
-        )
+        analysis = validate_ats_analysis(response.value, input_data.profile)
         result_metadata = AgentExecutionMetadata(
             agent=self.name,
             provider=response.provider,
@@ -77,6 +46,9 @@ class ATSOptimizerAgent(BaseAgent[ATSOptimizerInput, ATSAnalysis]):
             duration_seconds=response.duration_seconds or time.monotonic() - started,
             input_tokens=response.input_tokens,
             output_tokens=response.output_tokens,
+            retry_count=int(response.metadata.get("retry_count", 0)),
+            finish_reason=response.completion_reason,
+            reasoning_tokens=response.metadata.get("reasoning_tokens"),
         )
         agent_duration_seconds.labels(self.name).observe(
             result_metadata.duration_seconds

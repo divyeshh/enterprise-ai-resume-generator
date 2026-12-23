@@ -17,10 +17,13 @@ from pydantic import BaseModel, ValidationError
 from app.core.config import Settings
 from app.llm.base import LLMProvider
 from app.llm.exceptions import (
+    ContextBudgetExceededError,
     InvalidJSONError,
     InvalidResponseError,
+    ProviderRefusalError,
     RetryExhaustedError,
     SchemaValidationError,
+    TruncatedOutputError,
 )
 from app.llm.schemas import (
     GenerationResponse,
@@ -29,6 +32,7 @@ from app.llm.schemas import (
     TextRequest,
 )
 from app.observability.metrics import (
+    llm_failures_total,
     llm_input_tokens,
     llm_output_tokens,
     llm_rate_limit_events,
@@ -45,13 +49,9 @@ class GroqProvider(LLMProvider[T], Generic[T]):
         self.settings = settings
         self.model = settings.llm_model
         self.provider_name = "groq"
-        self._semaphore = asyncio.Semaphore(
-            settings.llm_max_concurrent_requests
-        )
+        self._semaphore = asyncio.Semaphore(settings.llm_max_concurrent_requests)
         key = (
-            settings.groq_api_key.get_secret_value()
-            if settings.groq_api_key
-            else None
+            settings.groq_api_key.get_secret_value() if settings.groq_api_key else None
         )
         self.client = (
             AsyncGroq(
@@ -93,6 +93,7 @@ class GroqProvider(LLMProvider[T], Generic[T]):
         self,
         messages: list[dict[str, str]],
         response_format: dict | None = None,
+        max_output_tokens: int | None = None,
     ):
         if self.client is None:
             raise AuthenticationError("GROQ_API_KEY is not configured")
@@ -101,7 +102,9 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                 "model": self.model,
                 "messages": messages,
                 "temperature": self.settings.llm_temperature,
-                "max_completion_tokens": self.settings.llm_max_output_tokens,
+                "max_completion_tokens": (
+                    max_output_tokens or self.settings.llm_max_output_tokens
+                ),
             }
             if response_format is not None:
                 kwargs["response_format"] = response_format
@@ -143,13 +146,9 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                     response_value.duration_seconds or 0
                 )
                 if response_value.input_tokens is not None:
-                    llm_input_tokens.labels("groq").inc(
-                        response_value.input_tokens
-                    )
+                    llm_input_tokens.labels("groq").inc(response_value.input_tokens)
                 if response_value.output_tokens is not None:
-                    llm_output_tokens.labels("groq").inc(
-                        response_value.output_tokens
-                    )
+                    llm_output_tokens.labels("groq").inc(response_value.output_tokens)
                 return response_value
             except RateLimitError as exc:
                 last_error = exc
@@ -163,9 +162,7 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                     break
                 llm_retries_total.labels("groq", "rate_limit").inc()
                 await asyncio.sleep(
-                    float(retry_after)
-                    if retry_after
-                    else 0.5 * (2**attempt)
+                    float(retry_after) if retry_after else 0.5 * (2**attempt)
                 )
             except (APITimeoutError, asyncio.TimeoutError) as exc:
                 last_error = exc
@@ -194,34 +191,64 @@ class GroqProvider(LLMProvider[T], Generic[T]):
         self,
         request: StructuredRequest[T],
     ) -> StructuredResponse[T]:
+        estimated_input_chars = len(request.system_prompt) + len(request.user_prompt)
+        if estimated_input_chars > self.settings.llm_context_window * 4:
+            raise ContextBudgetExceededError(
+                "Structured request exceeds the configured context budget"
+            )
         schema = request.output_model.model_json_schema()
-        response_format = {"type": "json_object"}
+        schema_name = request.output_model.__name__.lower().replace("_", "-")
+        response_format = {
+            "type": "json_schema",
+            "json_schema": {
+                "name": schema_name,
+                "strict": False,
+                "schema": schema,
+            },
+        }
         started = time.monotonic()
         last_error: Exception | None = None
+        repair_hint = ""
         for attempt in range(self.settings.llm_max_retries + 1):
             try:
+                system_content = (
+                    request.system_prompt
+                    + "\nReturn only valid JSON matching this JSON Schema:\n"
+                    f"{json.dumps(schema, ensure_ascii=True)}\n"
+                    "Do not invent facts."
+                )
+                if repair_hint:
+                    system_content += (
+                        "\nPrevious response failed validation. "
+                        f"{repair_hint} Regenerate the complete corrected JSON."
+                    )
                 response = await asyncio.wait_for(
                     self._create(
                         [
                             {
                                 "role": "system",
-                                "content": (
-                                    request.system_prompt
-                                    + "\nReturn only valid JSON matching "
-                                    "this JSON Schema:\n"
-                                    f"{json.dumps(schema, ensure_ascii=True)}\n"
-                                    "Do not invent facts."
-                                ),
+                                "content": system_content,
                             },
                             {"role": "user", "content": request.user_prompt},
                         ],
                         response_format=response_format,
+                        max_output_tokens=request.max_output_tokens,
                     ),
                     timeout=self.settings.llm_timeout,
                 )
                 content = response.choices[0].message.content
+                refusal = getattr(response.choices[0].message, "refusal", None)
+                if refusal:
+                    raise ProviderRefusalError(
+                        "Groq refused the structured generation request"
+                    )
                 if not content:
                     raise InvalidResponseError("Groq returned empty content")
+                finish_reason = response.choices[0].finish_reason
+                if finish_reason == "length":
+                    raise TruncatedOutputError(
+                        "Groq response was truncated before completion"
+                    )
                 try:
                     parsed = json.loads(content)
                 except json.JSONDecodeError as exc:
@@ -235,14 +262,54 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                         "Generated content failed schema validation"
                     ) from exc
                 usage = response.usage
+                reasoning_tokens = None
+                input_tokens = None
+                output_tokens = None
+                if usage:
+                    input_tokens = (
+                        usage.prompt_tokens
+                        if hasattr(usage, "prompt_tokens")
+                        else usage.get("prompt_tokens")
+                        if isinstance(usage, dict)
+                        else None
+                    )
+                    output_tokens = (
+                        usage.completion_tokens
+                        if hasattr(usage, "completion_tokens")
+                        else usage.get("completion_tokens")
+                        if isinstance(usage, dict)
+                        else None
+                    )
+                if usage:
+                    completion_details = getattr(
+                        usage,
+                        "completion_tokens_details",
+                        None,
+                    )
+                    if completion_details is not None:
+                        reasoning_tokens = getattr(
+                            completion_details,
+                            "reasoning_tokens",
+                            None,
+                        )
+                    elif isinstance(usage, dict):
+                        details = usage.get("completion_tokens_details") or {}
+                        reasoning_tokens = details.get("reasoning_tokens")
                 response_value = StructuredResponse(
                     value=value,
                     model=response.model or self.model,
                     provider="groq",
-                    input_tokens=usage.prompt_tokens if usage else None,
-                    output_tokens=usage.completion_tokens if usage else None,
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
                     duration_seconds=time.monotonic() - started,
-                    completion_reason=response.choices[0].finish_reason,
+                    completion_reason=finish_reason,
+                    metadata={
+                        "reasoning_tokens": reasoning_tokens,
+                        "retry_count": attempt,
+                        "finish_reason": finish_reason,
+                        "response_format": "json_schema",
+                        "schema_name": schema_name,
+                    },
                 )
                 llm_requests_total.labels(
                     "groq",
@@ -254,13 +321,9 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                     "structured",
                 ).observe(response_value.duration_seconds or 0)
                 if response_value.input_tokens is not None:
-                    llm_input_tokens.labels("groq").inc(
-                        response_value.input_tokens
-                    )
+                    llm_input_tokens.labels("groq").inc(response_value.input_tokens)
                 if response_value.output_tokens is not None:
-                    llm_output_tokens.labels("groq").inc(
-                        response_value.output_tokens
-                    )
+                    llm_output_tokens.labels("groq").inc(response_value.output_tokens)
                 return response_value
             except RateLimitError as exc:
                 last_error = exc
@@ -274,9 +337,7 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                     {},
                 ).get("retry-after")
                 await asyncio.sleep(
-                    float(retry_after)
-                    if retry_after
-                    else 0.5 * (2**attempt)
+                    float(retry_after) if retry_after else 0.5 * (2**attempt)
                 )
             except (
                 APITimeoutError,
@@ -290,19 +351,86 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                 await asyncio.sleep(0.5 * (2**attempt))
             except (InvalidJSONError, SchemaValidationError) as exc:
                 last_error = exc
+                repair_hint = (
+                    "Return valid JSON only."
+                    if isinstance(exc, InvalidJSONError)
+                    else (
+                        "Return JSON that exactly matches the required Pydantic schema."
+                    )
+                )
                 if attempt >= self.settings.llm_max_retries:
                     break
                 llm_retries_total.labels("groq", exc.__class__.__name__).inc()
                 await asyncio.sleep(0.5 * (2**attempt))
             except (AuthenticationError, NotFoundError) as exc:
                 llm_requests_total.labels("groq", "structured", "failure").inc()
+                llm_failures_total.labels(
+                    "groq",
+                    "structured",
+                    "authentication_or_model",
+                ).inc()
                 raise InvalidResponseError(
                     "Groq authentication or model configuration failed"
                 ) from exc
-            except (APIStatusError, InvalidResponseError):
+            except TruncatedOutputError as exc:
+                last_error = exc
+                repair_hint = (
+                    "Output was truncated. Reduce detail and return the complete JSON."
+                )
+                if attempt >= self.settings.llm_max_retries:
+                    break
+                llm_retries_total.labels("groq", "truncated").inc()
+                await asyncio.sleep(0.5 * (2**attempt))
+            except ProviderRefusalError as exc:
                 llm_requests_total.labels("groq", "structured", "failure").inc()
-                raise
+                llm_failures_total.labels(
+                    "groq",
+                    "structured",
+                    "provider_refusal",
+                ).inc()
+                raise exc
+            except APIStatusError as exc:
+                llm_requests_total.labels("groq", "structured", "failure").inc()
+                status_code = getattr(exc, "status_code", None)
+                category = (
+                    "server_error"
+                    if status_code and 500 <= status_code < 600
+                    else "provider_status"
+                )
+                llm_failures_total.labels(
+                    "groq",
+                    "structured",
+                    category,
+                ).inc()
+                if status_code and 500 <= status_code < 600:
+                    last_error = exc
+                    if attempt >= self.settings.llm_max_retries:
+                        break
+                    llm_retries_total.labels("groq", "http_5xx").inc()
+                    await asyncio.sleep(0.5 * (2**attempt))
+                    continue
+                raise InvalidResponseError(
+                    "Groq rejected the structured request"
+                ) from exc
+            except InvalidResponseError as exc:
+                llm_requests_total.labels("groq", "structured", "failure").inc()
+                llm_failures_total.labels(
+                    "groq",
+                    "structured",
+                    "invalid_response",
+                ).inc()
+                raise exc
         llm_requests_total.labels("groq", "structured", "failure").inc()
+        if isinstance(
+            last_error,
+            (InvalidJSONError, SchemaValidationError, TruncatedOutputError),
+        ):
+            llm_failures_total.labels(
+                "groq",
+                "structured",
+                "schema_or_output",
+            ).inc()
+            raise last_error
         raise RetryExhaustedError(
             "Groq structured inference retries exhausted"
         ) from last_error

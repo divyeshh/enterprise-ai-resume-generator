@@ -2,7 +2,34 @@
 
 ResumeForge AI is a production-style, zero-cost Enterprise AI Resume Generator Agent. It accepts candidate evidence and a target job description, analyzes candidate qualifications, performs explainable ATS-oriented optimization, generates a resume without inventing facts, reviews the result, and prepares structured JSON for PDF and DOCX export.
 
-The repository is undergoing **Phase 13 product-quality work**. It includes FastAPI, PostgreSQL/SQLite persistence, authentication, candidate/job/resume schemas, Groq/Ollama/mock providers, four LangGraph agents, local RAG, MCP PDF/DOCX export, React, Docker and local Prometheus monitoring. Grafana and Alertmanager are optional. Resume upload, improved grounded writing, and the remaining Phase 13 work are not yet complete.
+The repository is undergoing **Phase 13 product-quality work**. It includes FastAPI, PostgreSQL/SQLite persistence, authentication, structured candidate/job/resume schemas, local PDF/DOCX resume import, Groq/Ollama/mock providers, four LangGraph agents, local RAG, MCP PDF/DOCX export, React, Docker and local Prometheus monitoring. Grafana and Alertmanager are optional. Improved grounded writing and the remaining Phase 13 work are not yet complete.
+
+### Internal ATS alignment
+
+The consistency-v1 assessment consolidates exact normalized requirements, including
+the explicit Postgres/PostgreSQL, AWS/Amazon Web Services, K8s/Kubernetes, and
+JS/JavaScript aliases. Identical required and preferred requirements are counted as
+required. Detailed requirements remain separate. A match requires an exact listed
+candidate skill or employment/project technology; provider claims without that
+evidence are uncertain. A provider-reported missing requirement without an explicit
+match is marked missing from those lists, not proof that the candidate lacks it.
+
+The existing weights are retained: required matches / required total × 70 plus
+preferred matches / preferred total × 30. Missing and uncertain requirements earn no
+credit. An empty category contributes zero, so a required-only assessment is capped at
+70. This is an internal heuristic, not an employer ATS score; extracted requirements
+may be incomplete, and semantic experience matching is not yet supported. Historical
+assessments are recalculated for display from their saved candidate snapshots without
+changing the original database records.
+
+### Candidate resume upload
+
+Regular users can open **Candidate Profiles** and choose **Upload resume** to import a PDF
+or DOCX locally. The default limit is 5 MB. Import does not save a profile automatically:
+contact, employment, skills, projects, education and certification fields are shown in the
+structured review form for correction. The user must explicitly create or update the profile.
+Scanned PDFs without extractable text are not supported. Document content is processed in
+memory and is not stored as an uploaded file.
 
 ## Architecture
 

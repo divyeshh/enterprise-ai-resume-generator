@@ -204,8 +204,29 @@ def test_export_ownership_and_status(client, db_session) -> None:
     assert client.get(
         f"/api/v1/resumes/{resume.id}/export/pdf",
         headers=owner_headers,
-        params={"acknowledge_review": "true"},
     ).status_code == 409
+    assert client.get(
+        f"/api/v1/resumes/{resume.id}/export/pdf",
+        headers=owner_headers,
+        params={"acknowledge_review": "true"},
+    ).status_code == 200
+    resume.review_results = {
+        "approved": True,
+        "quality_assessment": "good",
+        "factual_issues": [{
+            "severity": "blocking",
+            "code": "unsupported_certification",
+            "message": "Unsupported certification.",
+        }],
+    }
+    session.commit()
+    blocked = client.get(
+        f"/api/v1/resumes/{resume.id}/export/pdf",
+        headers=owner_headers,
+        params={"acknowledge_review": "true"},
+    )
+    assert blocked.status_code == 409
+    assert "blocking factual issues" in blocked.json()["detail"]
 
 
 def test_needs_review_requires_acknowledgment(client, db_session) -> None:

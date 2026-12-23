@@ -34,5 +34,13 @@ class ContextBudgetExceededError(LLMError):
     pass
 
 
+class TruncatedOutputError(InvalidResponseError):
+    pass
+
+
+class ProviderRefusalError(InvalidResponseError):
+    pass
+
+
 class RetryExhaustedError(LLMError):
     pass

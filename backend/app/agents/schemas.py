@@ -15,6 +15,8 @@ class AgentExecutionMetadata(BaseModel):
     input_tokens: int | None = Field(default=None, ge=0)
     output_tokens: int | None = Field(default=None, ge=0)
     retry_count: int = Field(default=0, ge=0)
+    finish_reason: str | None = None
+    reasoning_tokens: int | None = Field(default=None, ge=0)
 
 
 class ProfileSkillCategory(BaseModel):
@@ -73,6 +75,26 @@ class ATSAnalysis(BaseModel):
     tailoring_recommendations: list[str] = Field(default_factory=list, max_length=100)
     alignment_score: float = Field(ge=0, le=100)
     score_explanation: str = Field(max_length=3000)
+
+
+class CanonicalRequirement(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    identifier: str
+    requirement: str
+    normalized_name: str
+    priority: Literal["required", "preferred"]
+    status: Literal["matched", "missing", "uncertain"]
+    evidence: list[str] = Field(default_factory=list)
+    explanation: str
+
+
+class ValidatedATSAnalysis(ATSAnalysis):
+    assessment_version: Literal["consistency-v1"] = "consistency-v1"
+    requirements: list[CanonicalRequirement]
+    required_coverage: dict[str, int]
+    preferred_coverage: dict[str, int]
+    historical_derived: bool = False
 
 
 class FactualIssue(BaseModel):

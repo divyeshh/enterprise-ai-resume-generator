@@ -10,10 +10,30 @@ from app.rag.vector_store import ChromaVectorStore
 
 EVAL_DATASET = [
     ("python fastapi sqlalchemy resume", "role_guidelines/python_backend.md"),
+    (
+        "AI ML engineer professional resume structure",
+        "resume_templates/ai_ml_engineer.md",
+    ),
+    (
+        "python backend engineer resume structure",
+        "resume_templates/python_backend_engineer.md",
+    ),
     ("required preferred ats keywords", "ats_guidelines/keyword_alignment.md"),
+    ("ATS friendly resume formatting sections", "ats_guidelines/standard_sections.md"),
+    ("professional summary writing", "writing_guidelines/professional_summaries.md"),
+    ("technical skills categorization", "writing_guidelines/technical_skills.md"),
+    ("experience bullet construction", "writing_guidelines/achievement_bullets.md"),
     (
         "achievement bullets quantified results",
         "writing_guidelines/quantified_results.md",
+    ),
+    (
+        "project descriptions evidence grounded",
+        "writing_guidelines/project_descriptions.md",
+    ),
+    (
+        "reviewer factual validation quality",
+        "writing_guidelines/achievement_bullets.md",
     ),
 ]
 
@@ -58,10 +78,7 @@ def main() -> int:
     for query, expected_document_id in EVAL_DATASET:
         query_started = time.monotonic()
         results, metadata = retrieval.retrieve(query)
-        sources = {
-            result.metadata.get("source")
-            for result in results
-        }
+        sources = {result.metadata.get("source") for result in results}
         matched = expected_document_id in sources
         hits += int(matched)
         query_results.append(

@@ -21,6 +21,7 @@ class StructuredRequest(Generic[T]):
     output_model: type[T]
     temperature: float | None = None
     correlation_id: str | None = None
+    max_output_tokens: int | None = None
 
 
 @dataclass(frozen=True)

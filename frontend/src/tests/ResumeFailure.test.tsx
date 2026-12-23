@@ -65,7 +65,15 @@ test("renders stored resume sections and blocks export for factual issues", asyn
       certifications: [{ name: "Synthetic Certificate", issuer: "Synthetic Issuer" }],
     },
     ats_evaluation: {
+      assessment_version: "consistency-v1",
       alignment_score: 35,
+      required_coverage: { matched: 1, total: 2 },
+      preferred_coverage: { matched: 0, total: 0 },
+      requirements: [
+        { identifier: "python", requirement: "Python", priority: "required", status: "matched", evidence: ["Candidate technical skill: Python"], explanation: "Matched." },
+        { identifier: "sql", requirement: "SQL", priority: "required", status: "matched", evidence: ["Candidate technical skill: SQL"], explanation: "Matched." },
+        { identifier: "kubernetes", requirement: "Kubernetes", priority: "required", status: "missing", evidence: [], explanation: "No explicit match." },
+      ],
       matched_requirements: [{ requirement: "Python" }],
       missing_requirements: [{ requirement: "Kubernetes" }],
     },
@@ -94,7 +102,9 @@ test("renders stored resume sections and blocks export for factual issues", asyn
   expect(screen.getByText("Synthetic Project")).toBeInTheDocument();
   expect(screen.getByText(/Synthetic University/)).toBeInTheDocument();
   expect(screen.getByText(/Synthetic Certificate/)).toBeInTheDocument();
-  expect(screen.getByText("Kubernetes")).toBeInTheDocument();
+  expect(screen.getByText("Kubernetes (required)")).toBeInTheDocument();
+  expect(screen.getAllByText("SQL (required)")).toHaveLength(1);
+  expect(screen.getByText("Candidate technical skill: SQL")).toBeInTheDocument();
   expect(screen.getByText(/Remove unsupported certification/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Download PDF/ })).toBeDisabled();
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
