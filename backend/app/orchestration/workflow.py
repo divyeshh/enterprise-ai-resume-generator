@@ -59,6 +59,7 @@ class ResumeGenerationWorkflow:
         query: str,
         category: str,
         role: str,
+        top_k: int | None = None,
     ) -> dict[str, Any]:
         if self.retrieval_service is None:
             return {"retrieved": False, "included_count": 0}
@@ -71,6 +72,7 @@ class ResumeGenerationWorkflow:
             query,
             category=category,
             role=role,
+            top_k=top_k,
         )
         guidance = {
             "retrieved": True,
@@ -236,12 +238,11 @@ class ResumeGenerationWorkflow:
             return state
         state["current_stage"] = "reviewer"
         try:
-            guidance = await self._retrieve(
-                state,
-                "resume factual formatting quality checklist",
-                "writing_guidelines",
-                "general",
-            )
+            guidance = {
+                "retrieved": False,
+                "included_count": 0,
+                "chunks": [],
+            }
             calls = self._increment_calls(state)
             if calls > state.get("llm_call_budget", self.llm_call_budget):
                 raise RuntimeError("LLM call budget exceeded")
@@ -258,6 +259,43 @@ class ResumeGenerationWorkflow:
             state["execution_metadata"].setdefault("agent_metadata", []).append(
                 metadata.model_dump(mode="json")
             )
+            ats = state.get("ats_analysis")
+            if isinstance(ats, dict):
+                initial = float(ats.get("resume_optimization_score", 0) or 0)
+                blocking = any(
+                    issue.get("severity") == "blocking"
+                    for issue in result.model_dump(mode="json").get(
+                        "factual_issues",
+                        [],
+                    )
+                )
+                if result.approved_for_completion:
+                    quality = 95.0
+                    final = min(100.0, initial + 5.0)
+                elif blocking:
+                    quality = 60.0
+                    final = max(0.0, initial - 10.0)
+                else:
+                    quality = 75.0
+                    final = min(100.0, initial)
+                ats["resume_quality_score"] = quality
+                ats["resume_optimization_score"] = final
+                categories = ats.setdefault("score_categories", {})
+                categories["initial_resume_optimization"] = {
+                    "weight": 100,
+                    "coverage": round(initial, 2),
+                }
+                categories["final_resume_optimization"] = {
+                    "weight": 100,
+                    "coverage": round(final, 2),
+                    "improvement": round(final - initial, 2),
+                }
+                categories["resume_quality"] = {
+                    "weight": 100,
+                    "coverage": round(quality, 2),
+                    "blocking_issues": 1 if blocking else 0,
+                }
+                state["ats_analysis"] = ats
             if result.approved_for_completion:
                 state["generation_status"] = "completed"
                 state["current_stage"] = "completed"

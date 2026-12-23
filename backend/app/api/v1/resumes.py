@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agents.schemas import ATSAnalysis, ReviewResult
+from app.agents.schemas import ATSAnalysis, ReviewResult, ValidatedATSAnalysis
 from app.core.auth import get_current_user
 from app.db.session import get_db
 from app.export.mcp_client import MCPClientService, MCPExportError
@@ -112,7 +112,23 @@ def response_from_resume(resume: Resume) -> ResumeResponse:
             status_value = ResumeGenerationStatus.NEEDS_REVIEW.value
             current_stage = status_value
     ats_evaluation = resume.ats_evaluation
-    if ats_evaluation and (
+    if (
+        ats_evaluation
+        and isinstance(ats_evaluation, dict)
+        and ats_evaluation.get("assessment_version") == "evidence-v2"
+    ):
+        try:
+            ats_evaluation = ValidatedATSAnalysis.model_validate(
+                ats_evaluation
+            ).model_dump(mode="json")
+        except ValidationError:
+            ats_evaluation = {
+                "assessment_version": "evidence-v2",
+                "validation_error": (
+                    "This assessment could not be validated for display."
+                ),
+            }
+    elif ats_evaluation and (
         not isinstance(ats_evaluation, dict)
         or ats_evaluation.get("assessment_version") != "consistency-v1"
     ):
@@ -297,9 +313,7 @@ async def export_resume(
         ) from exc
 
     tool_name = (
-        "generate_resume_pdf"
-        if export_format == "pdf"
-        else "generate_resume_docx"
+        "generate_resume_pdf" if export_format == "pdf" else "generate_resume_docx"
     )
     client = MCPClientService()
     correlation_id = getattr(request.state, "correlation_id", "unknown")
@@ -316,11 +330,14 @@ async def export_resume(
             detail="Document export service is unavailable",
         ) from exc
 
-    safe_title = re.sub(
-        r"[^A-Za-z0-9._-]+",
-        "-",
-        resume.title.strip(),
-    ).strip("-.") or "resume"
+    safe_title = (
+        re.sub(
+            r"[^A-Za-z0-9._-]+",
+            "-",
+            resume.title.strip(),
+        ).strip("-.")
+        or "resume"
+    )
     filename = f"{safe_title}.{export_format}"
     content_type = artifact["content_type"]
     return Response(

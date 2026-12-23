@@ -17,10 +17,15 @@ from app.schemas.candidate import CandidateProfileData
 from app.schemas.resume import ResumeDocument, SkillCategory
 
 
-class SummaryOutput(BaseModel):
+class ResumeWriterOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    professional_headline: str = Field(min_length=1, max_length=300)
     professional_summary: str = Field(min_length=1, max_length=4000)
+    priority_technical_skills: list[str] = Field(
+        default_factory=list,
+        max_length=100,
+    )
 
 
 class ResumeWriterAgent(BaseAgent[ResumeWriterInput, ResumeDocument]):
@@ -38,6 +43,21 @@ class ResumeWriterAgent(BaseAgent[ResumeWriterInput, ResumeDocument]):
             "target_role": career.get("target_role"),
             "supported_summary": source_profile.professional_summary,
             "technical_skills": source_profile.technical_skills,
+            "employment": [
+                entry.model_dump(mode="json") for entry in source_profile.employment
+            ],
+            "projects": [
+                entry.model_dump(mode="json") for entry in source_profile.projects
+            ],
+            "education": [
+                entry.model_dump(mode="json") for entry in source_profile.education
+            ],
+            "certifications": [
+                entry.model_dump(mode="json") for entry in source_profile.certifications
+            ],
+            "achievements": [
+                achievement.description for achievement in source_profile.achievements
+            ],
             "profile_analysis": input_data.profile_analysis,
             "ats_analysis": input_data.ats_analysis,
             "reviewer_feedback": input_data.reviewer_feedback,
@@ -48,7 +68,7 @@ class ResumeWriterAgent(BaseAgent[ResumeWriterInput, ResumeDocument]):
             StructuredRequest(
                 system_prompt=WRITER_SYSTEM,
                 user_prompt=json.dumps(compact, ensure_ascii=False),
-                output_model=SummaryOutput,
+                output_model=ResumeWriterOutput,
                 correlation_id=correlation_id,
                 max_output_tokens=2048,
             )
@@ -56,18 +76,49 @@ class ResumeWriterAgent(BaseAgent[ResumeWriterInput, ResumeDocument]):
         source_achievements = [
             achievement.description for achievement in source_profile.achievements
         ]
-        source_skill_categories = [
-            SkillCategory(category=category, skills=skills)
-            for category, skills in source_profile.technical_skills.items()
-        ]
+        unsupported_certifications = any(
+            isinstance(issue, dict)
+            and str(issue.get("code", "")).casefold() == "unsupported_certification"
+            for issue in (input_data.reviewer_feedback or {}).get("factual_issues", [])
+        )
+        source_certifications = (
+            [] if unsupported_certifications else source_profile.certifications
+        )
+        source_skills = {
+            str(skill).strip().casefold()
+            for skills in source_profile.technical_skills.values()
+            for skill in skills
+        }
+        priority_lookup = {
+            str(skill).strip().casefold()
+            for skill in response.value.priority_technical_skills
+            if str(skill).strip().casefold() in source_skills
+        }
+        source_skill_categories: list[SkillCategory] = []
+        for category, skills in source_profile.technical_skills.items():
+            ordered = sorted(
+                skills,
+                key=lambda skill: str(skill).strip().casefold() not in priority_lookup,
+            )
+            if ordered:
+                source_skill_categories.append(
+                    SkillCategory(category=category, skills=ordered)
+                )
         document = ResumeDocument(
             contact=source_profile.contact,
-            target_role=(career.get("target_role") or "General Professional"),
-            professional_summary=source_profile.professional_summary,
+            target_role=(
+                response.value.professional_headline
+                or career.get("target_role")
+                or "General Professional"
+            ),
+            professional_summary=(
+                source_profile.professional_summary
+                or response.value.professional_summary
+            ),
             technical_skills=source_skill_categories,
             employment=source_profile.employment,
             education=source_profile.education,
-            certifications=source_profile.certifications,
+            certifications=source_certifications,
             projects=source_profile.projects,
             achievements=source_achievements,
             additional_sections=[],

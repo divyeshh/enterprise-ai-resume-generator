@@ -62,6 +62,15 @@ class ATSAnalysis(BaseModel):
     target_role: str = Field(min_length=1, max_length=300)
     required_skills: list[str] = Field(default_factory=list, max_length=100)
     preferred_skills: list[str] = Field(default_factory=list, max_length=100)
+    responsibilities: list[str] = Field(default_factory=list, max_length=100)
+    required_experience_years: float | None = Field(default=None, ge=0, le=100)
+    seniority_level: str | None = Field(default=None, max_length=100)
+    domain_requirements: list[str] = Field(default_factory=list, max_length=100)
+    education_requirements: list[str] = Field(default_factory=list, max_length=100)
+    certification_requirements: list[str] = Field(
+        default_factory=list,
+        max_length=100,
+    )
     keywords: list[str] = Field(default_factory=list, max_length=300)
     matched_requirements: list[ATSRequirement] = Field(
         default_factory=list,
@@ -84,17 +93,24 @@ class CanonicalRequirement(BaseModel):
     requirement: str
     normalized_name: str
     priority: Literal["required", "preferred"]
-    status: Literal["matched", "missing", "uncertain"]
+    status: Literal["matched", "partially_matched", "missing", "uncertain"]
     evidence: list[str] = Field(default_factory=list)
     explanation: str
 
 
 class ValidatedATSAnalysis(ATSAnalysis):
-    assessment_version: Literal["consistency-v1"] = "consistency-v1"
+    assessment_version: Literal["evidence-v2"] = "evidence-v2"
     requirements: list[CanonicalRequirement]
     required_coverage: dict[str, int]
     preferred_coverage: dict[str, int]
     historical_derived: bool = False
+    candidate_suitability_score: float = Field(default=0, ge=0, le=100)
+    resume_optimization_score: float = Field(default=0, ge=0, le=100)
+    resume_quality_score: float = Field(default=0, ge=0, le=100)
+    score_categories: dict[str, dict[str, float | str | int]] = Field(
+        default_factory=dict,
+        max_length=30,
+    )
 
 
 class FactualIssue(BaseModel):

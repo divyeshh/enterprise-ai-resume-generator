@@ -11,7 +11,10 @@ from app.observability.metrics import (
     agent_duration_seconds,
     agent_invocations_total,
 )
-from app.services.ats_consistency import validate_ats_analysis
+from app.services.ats_consistency import (
+    add_three_score_assessment,
+    validate_ats_analysis,
+)
 
 
 class ATSOptimizerAgent(BaseAgent[ATSOptimizerInput, ATSAnalysis]):
@@ -35,10 +38,16 @@ class ATSOptimizerAgent(BaseAgent[ATSOptimizerInput, ATSAnalysis]):
                 user_prompt=json.dumps(compact, ensure_ascii=False),
                 output_model=ATSAnalysis,
                 correlation_id=correlation_id,
-                max_output_tokens=1024,
+                max_output_tokens=2048,
             )
         )
         analysis = validate_ats_analysis(response.value, input_data.profile)
+        analysis = add_three_score_assessment(
+            analysis,
+            input_data.profile,
+            input_data.profile_analysis,
+            input_data.job_description,
+        )
         result_metadata = AgentExecutionMetadata(
             agent=self.name,
             provider=response.provider,

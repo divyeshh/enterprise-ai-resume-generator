@@ -109,3 +109,66 @@ test("renders stored resume sections and blocks export for factual issues", asyn
   expect(screen.getByRole("button", { name: /Download PDF/ })).toBeDisabled();
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
 });
+
+test("renders the three evidence-v2 score categories", async () => {
+  vi.mocked(resumesApi.get).mockResolvedValueOnce({
+    id: "synthetic-id",
+    candidate_profile_id: "synthetic-profile",
+    job_description_id: "synthetic-job",
+    title: "Synthetic resume",
+    generation_status: "completed",
+    resume_json: {
+      contact: { full_name: "Synthetic Candidate", email: "synthetic@example.com" },
+      target_role: "Engineer",
+      technical_skills: [],
+      employment: [],
+      projects: [],
+      education: [],
+      certifications: [],
+    },
+    ats_evaluation: {
+      assessment_version: "evidence-v2",
+      candidate_suitability_score: 82,
+      resume_optimization_score: 88,
+      resume_quality_score: 95,
+      alignment_score: 82,
+      score_categories: {
+        professional_experience: { coverage: 90, contribution: 22.5 },
+        resume_optimization: { coverage: 88 },
+        resume_quality: { coverage: 95 },
+      },
+      requirements: [
+        {
+          identifier: "python",
+          requirement: "Python",
+          priority: "required",
+          status: "matched",
+          evidence: ["Candidate technical skill: Python"],
+          explanation: "Matched.",
+        },
+      ],
+    },
+    review_results: {
+      approved: true,
+      quality_assessment: "good",
+      factual_issues: [],
+    },
+    failure_info: null,
+    current_stage: "completed",
+    execution_metadata: null,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/resumes/synthetic-id"]}>
+        <Routes><Route path="/resumes/:resumeId" element={<ResumeDetailPage />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("82")).toBeInTheDocument();
+  expect(screen.getByText("88")).toBeInTheDocument();
+  expect(screen.getByText("95")).toBeInTheDocument();
+  expect(screen.getByText(/professional experience/i)).toBeInTheDocument();
+});

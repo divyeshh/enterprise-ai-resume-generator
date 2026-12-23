@@ -22,7 +22,11 @@ function strings(value: unknown): string[] {
 }
 
 function text(value: unknown): string {
-  return typeof value === "string" ? value : "";
+  return typeof value === "string"
+    ? value
+    : typeof value === "number"
+      ? String(value)
+      : "";
 }
 
 function BulletList({ items }: { items: string[] }) {
@@ -199,16 +203,41 @@ export default function ResumeDetailPage() {
         <aside className="space-y-4">
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <h2 className="font-semibold">ATS Alignment</h2>
-            {ats?.assessment_version === "consistency-v1" ? (
+            {ats?.assessment_version === "consistency-v1" || ats?.assessment_version === "evidence-v2" ? (
               <div className="mt-3">
-                <p className="text-3xl font-bold text-indigo-700">{String(ats.alignment_score ?? "Unavailable")}</p>
+                {ats.assessment_version === "evidence-v2" ? (
+                  <div className="grid grid-cols-3 gap-2">
+                    {([
+                      ["Suitability", ats.candidate_suitability_score],
+                      ["Optimization", ats.resume_optimization_score],
+                      ["Quality", ats.resume_quality_score],
+                    ] as [string, unknown][]).map(([label, score]) => (
+                      <div key={String(label)} className="rounded-lg bg-indigo-50 p-2 text-center">
+                        <p className="text-xs text-slate-600">{label}</p>
+                        <p className="text-lg font-bold text-indigo-700">{text(score) || "N/A"}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-3xl font-bold text-indigo-700">{String(ats.alignment_score ?? "Unavailable")}</p>
+                )}
                 <p className="mt-1 text-xs text-slate-500">Internal job alignment, not an employer ATS score.</p>
                 {ats.historical_derived === true && <p className="mt-2 text-xs text-slate-600">Recalculated from the historical snapshot; the original record is unchanged.</p>}
+                {ats.assessment_version === "evidence-v2" && record(ats.score_categories) && (
+                  <div className="mt-3 space-y-1">
+                    {Object.entries(record(ats.score_categories) ?? {}).filter(([name]) => name !== "resume_optimization" && name !== "resume_quality").map(([name, category]) => {
+                      const details = record(category);
+                      return <p key={name} className="text-xs text-slate-600">
+                        {name.replaceAll("_", " ")}: {text(details?.coverage)} / 100 ({text(details?.contribution)} weighted points)
+                      </p>;
+                    })}
+                  </div>
+                )}
                 {(["required", "preferred"] as const).map((priority) => {
                   const coverage = record(ats[`${priority}_coverage`]);
                   return <p key={priority} className="mt-2 text-sm capitalize">{priority}: {String(coverage?.matched ?? 0)} / {String(coverage?.total ?? 0)} matched</p>;
                 })}
-                {(["matched", "missing", "uncertain"] as const).map((status) => {
+                {(["matched", "partially_matched", "missing", "uncertain"] as const).map((status) => {
                   const items = records(ats.requirements).filter((item) => item.status === status);
                   return items.length > 0 && <section key={status} className="mt-3 text-sm">
                     <h3 className="font-semibold capitalize">{status} requirements</h3>

@@ -3,7 +3,11 @@ import pytest
 from app.agents.schemas import ATSAnalysis, ATSRequirement
 from app.api.v1.resumes import response_from_resume
 from app.models.domain import Resume, ResumeGenerationStatus
-from app.services.ats_consistency import normalize_requirement, validate_ats_analysis
+from app.services.ats_consistency import (
+    add_three_score_assessment,
+    normalize_requirement,
+    validate_ats_analysis,
+)
 
 
 def requirement(
@@ -52,6 +56,7 @@ def test_observed_sql_conflict_is_resolved_without_changing_score() -> None:
     assert result.alignment_score == 52.5
     assert result.required_coverage == {
         "matched": 3,
+        "partial": 0,
         "missing": 1,
         "uncertain": 0,
         "total": 4,
@@ -107,12 +112,14 @@ def test_duplicates_priority_and_uncertain_are_deterministic() -> None:
     assert result.model_dump() == validate_ats_analysis(source, profile).model_dump()
     assert result.required_coverage == {
         "matched": 2,
+        "partial": 0,
         "missing": 0,
         "uncertain": 0,
         "total": 2,
     }
     assert result.preferred_coverage == {
         "matched": 0,
+        "partial": 0,
         "missing": 0,
         "uncertain": 1,
         "total": 1,
@@ -149,6 +156,38 @@ def test_empty_categories_and_boundaries() -> None:
         {"technical_skills": {"Languages": ["Python"]}},
     )
     assert required_only.alignment_score == 70
+
+
+def test_three_scores_are_versioned_bounded_and_explainable() -> None:
+    source = validate_ats_analysis(
+        analysis(
+            required_skills=["Python", "SQL"],
+            preferred_skills=["Kubernetes"],
+        ),
+        {
+            "technical_skills": {"Languages": ["Python", "SQL"]},
+            "employment": [],
+            "projects": [{"name": "Synthetic API"}],
+            "education": [{"institution": "Synthetic University"}],
+        },
+    )
+    result = add_three_score_assessment(
+        source,
+        {
+            "technical_skills": {"Languages": ["Python", "SQL"]},
+            "employment": [],
+            "projects": [{"name": "Synthetic API"}],
+            "education": [{"institution": "Synthetic University"}],
+        },
+        {"experience_years": 3.0, "experience_level": "mid"},
+        {"title": "Python Engineer", "raw_description": "Python SQL"},
+    )
+    assert result.assessment_version == "evidence-v2"
+    assert 0 <= result.candidate_suitability_score <= 100
+    assert 0 <= result.resume_optimization_score <= 100
+    assert 0 <= result.resume_quality_score <= 100
+    assert "professional_experience" in result.score_categories
+    assert "resume_quality" in result.score_categories
 
 
 def test_historical_result_is_derived_without_changing_original() -> None:

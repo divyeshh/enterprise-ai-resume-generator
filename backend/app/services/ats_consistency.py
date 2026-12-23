@@ -83,6 +83,16 @@ def validate_ats_analysis(
             "missing" if not item.matched else "conflict",
         )
 
+    evidence_text = " ".join(
+        [
+            str(value).casefold()
+            for value in (
+                technical_skills or {},
+                profile.get("employment", []),
+                profile.get("projects", []),
+            )
+        ]
+    )
     requirements: list[CanonicalRequirement] = []
     for key, entry in groups.items():
         reported = entry["reported"]
@@ -90,6 +100,13 @@ def validate_ats_analysis(
             status = "matched"
             supporting = [evidence[key]]
             explanation = "An explicitly listed candidate skill or technology matches."
+        elif key in evidence_text and len(key) >= 4:
+            status = "partially_matched"
+            supporting = []
+            explanation = (
+                "Related candidate evidence exists, but the exact competency "
+                "is not explicitly verified."
+            )
         elif reported == {"missing"}:
             status = "missing"
             supporting = []
@@ -120,6 +137,7 @@ def validate_ats_analysis(
         items = [item for item in requirements if item.priority == priority]
         return {
             "matched": sum(item.status == "matched" for item in items),
+            "partial": sum(item.status == "partially_matched" for item in items),
             "missing": sum(item.status == "missing" for item in items),
             "uncertain": sum(item.status == "uncertain" for item in items),
             "total": len(items),
@@ -183,3 +201,126 @@ def validate_ats_analysis(
         preferred_coverage=preferred,
         historical_derived=historical,
     )
+
+
+def add_three_score_assessment(
+    analysis: ValidatedATSAnalysis,
+    profile: dict[str, Any],
+    profile_analysis: dict[str, Any],
+    job_description: dict[str, Any],
+) -> ValidatedATSAnalysis:
+    requirements = analysis.requirements
+    required = [item for item in requirements if item.priority == "required"]
+    preferred = [item for item in requirements if item.priority == "preferred"]
+
+    def coverage_score(items: list[CanonicalRequirement]) -> float:
+        if not items:
+            return 0.0
+        earned = sum(
+            1.0
+            if item.status == "matched"
+            else 0.5
+            if item.status == "partially_matched"
+            else 0.0
+            for item in items
+        )
+        return earned / len(items)
+
+    experience_years = float(profile_analysis.get("experience_years", 0) or 0)
+    experience_score = min(1.0, experience_years / 5.0)
+    project_count = len(profile.get("projects", []))
+    project_score = min(1.0, project_count / 2.0)
+    level = str(profile_analysis.get("experience_level", "entry")).casefold()
+    level_score = {
+        "entry": 0.5,
+        "mid": 0.75,
+        "senior": 1.0,
+        "lead": 1.0,
+        "executive": 1.0,
+    }.get(level, 0.5)
+    education = profile.get("education", [])
+    education_score = 1.0 if education else 0.5
+
+    categories = {
+        "required_technical_skills": {
+            "weight": 30,
+            "coverage": round(coverage_score(required) * 100, 2),
+            "contribution": round(coverage_score(required) * 30, 2),
+        },
+        "preferred_qualifications": {
+            "weight": 10,
+            "coverage": round(coverage_score(preferred) * 100, 2),
+            "contribution": round(coverage_score(preferred) * 10, 2),
+        },
+        "professional_experience": {
+            "weight": 25,
+            "coverage": round(experience_score * 100, 2),
+            "contribution": round(experience_score * 25, 2),
+        },
+        "projects_and_domain": {
+            "weight": 15,
+            "coverage": round(project_score * 100, 2),
+            "contribution": round(project_score * 15, 2),
+        },
+        "seniority_role_alignment": {
+            "weight": 10,
+            "coverage": round(level_score * 100, 2),
+            "contribution": round(level_score * 10, 2),
+        },
+        "education_and_qualifications": {
+            "weight": 10,
+            "coverage": round(education_score * 100, 2),
+            "contribution": round(education_score * 10, 2),
+        },
+    }
+    suitability = round(
+        sum(float(category["contribution"]) for category in categories.values()), 2
+    )
+
+    matched = sum(item.status == "matched" for item in requirements)
+    partial = sum(item.status == "partially_matched" for item in requirements)
+    missing = sum(item.status == "missing" for item in requirements)
+    uncertain = sum(item.status == "uncertain" for item in requirements)
+    total = len(requirements)
+    optimization_coverage = (matched + 0.5 * partial) / total if total else 0.0
+    section_count = sum(
+        [
+            bool(profile.get("employment")),
+            bool(profile.get("technical_skills")),
+            bool(profile.get("projects")),
+            bool(profile.get("education")),
+            bool(profile.get("certifications")),
+        ]
+    )
+    structure_score = section_count / 5
+    optimization = round(
+        70 * optimization_coverage + 30 * structure_score,
+        2,
+    )
+    quality = round(75 + 25 * structure_score, 2)
+
+    assessment = analysis.model_copy(
+        update={
+            "candidate_suitability_score": max(0.0, min(100.0, suitability)),
+            "resume_optimization_score": max(0.0, min(100.0, optimization)),
+            "resume_quality_score": max(0.0, min(100.0, quality)),
+            "score_categories": {
+                **categories,
+                "resume_optimization": {
+                    "weight": 100,
+                    "coverage": round(optimization, 2),
+                    "matched": matched,
+                    "partial": partial,
+                    "missing": missing,
+                    "uncertain": uncertain,
+                },
+                "resume_quality": {
+                    "weight": 100,
+                    "coverage": round(quality, 2),
+                    "section_count": section_count,
+                    "limitations": "Pre-review structural estimate.",
+                },
+            },
+        }
+    )
+    return assessment

@@ -11,7 +11,10 @@ from app.observability.metrics import (
     agent_duration_seconds,
     agent_invocations_total,
 )
-from app.services.evidence import calculate_experience_years
+from app.services.evidence import (
+    build_evidence_manifest,
+    calculate_experience_years,
+)
 
 
 class ProfileAnalyzerAgent(BaseAgent[ProfileAnalyzerInput, ProfileAnalysis]):
@@ -27,6 +30,7 @@ class ProfileAnalyzerAgent(BaseAgent[ProfileAnalyzerInput, ProfileAnalysis]):
         employment = profile.get("employment", [])
         experience_years = calculate_experience_years(employment)
         compact = {
+            "evidence_manifest": build_evidence_manifest(input_data.profile),
             "technical_skills": profile.get("technical_skills", {}),
             "employment": employment,
             "education": profile.get("education", []),
@@ -43,7 +47,7 @@ class ProfileAnalyzerAgent(BaseAgent[ProfileAnalyzerInput, ProfileAnalysis]):
                 user_prompt=json.dumps(compact, ensure_ascii=False),
                 output_model=ProfileAnalysis,
                 correlation_id=correlation_id,
-                max_output_tokens=512,
+                max_output_tokens=2048,
             )
         )
         result_metadata = AgentExecutionMetadata(

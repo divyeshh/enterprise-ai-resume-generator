@@ -36,7 +36,7 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
                 user_prompt=json.dumps(compact, ensure_ascii=False),
                 output_model=ReviewResult,
                 correlation_id=correlation_id,
-                max_output_tokens=1024,
+                max_output_tokens=2048,
             )
         )
         result = response.value
@@ -80,7 +80,7 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
             )
         profile_summary = input_data.profile.get("professional_summary")
         resume_summary = input_data.resume_document.get("professional_summary")
-        if resume_summary != profile_summary:
+        if profile_summary is not None and resume_summary != profile_summary:
             result.factual_issues.append(
                 FactualIssue(
                     severity="blocking",
@@ -91,6 +91,36 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
             result = result.model_copy(
                 update={"approved": False, "quality_assessment": "needs_revision"}
             )
+        elif profile_summary is None and resume_summary:
+            evidence_words = [
+                str(item).casefold()
+                for skills in input_data.profile.get("technical_skills", {}).values()
+                for item in skills
+            ]
+            evidence_words.extend(
+                str(entry.get("job_title", "")).casefold()
+                for entry in input_data.profile.get("employment", [])
+            )
+            summary_text = str(resume_summary).casefold()
+            if evidence_words and not any(
+                evidence in summary_text for evidence in evidence_words if evidence
+            ):
+                result.factual_issues.append(
+                    FactualIssue(
+                        severity="blocking",
+                        code="unsupported_professional_summary",
+                        message=(
+                            "The generated professional summary has no clear "
+                            "support in candidate skills or employment evidence."
+                        ),
+                    )
+                )
+                result = result.model_copy(
+                    update={
+                        "approved": False,
+                        "quality_assessment": "needs_revision",
+                    }
+                )
 
         source_skills = {
             str(skill).lower()
@@ -165,7 +195,6 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
                         "quality_assessment": "needs_revision",
                     }
                 )
-                break
         blocking = any(issue.severity == "blocking" for issue in result.factual_issues)
         if (
             blocking

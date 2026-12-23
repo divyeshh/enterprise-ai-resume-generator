@@ -411,6 +411,7 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                     continue
                 raise InvalidResponseError(
                     "Groq rejected the structured request"
+                    + (f" (HTTP {status_code})" if status_code else "")
                 ) from exc
             except InvalidResponseError as exc:
                 llm_requests_total.labels("groq", "structured", "failure").inc()

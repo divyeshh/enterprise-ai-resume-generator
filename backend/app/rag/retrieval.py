@@ -35,6 +35,7 @@ class RetrievalService:
         *,
         category: str | None = None,
         role: str | None = None,
+        top_k: int | None = None,
     ) -> tuple[list[RetrievalResult], dict[str, Any]]:
         started = time.monotonic()
         where = None
@@ -46,16 +47,11 @@ class RetrievalService:
         if len(filters) == 1:
             where = filters
         elif len(filters) > 1:
-            where = {
-                "$and": [
-                    {key: value}
-                    for key, value in filters.items()
-                ]
-            }
+            where = {"$and": [{key: value} for key, value in filters.items()]}
 
         raw = self.vector_store.search(
             query,
-            top_k=self.top_k,
+            top_k=top_k or self.top_k,
             where=where,
         )
         selected: list[RetrievalResult] = []
@@ -98,15 +94,11 @@ class RetrievalService:
             "estimated_context_tokens": estimated_tokens,
             "embedding_model_id": self.embedding_model_id,
             "collection_fingerprint": self.collection_fingerprint,
-            "document_ids": sorted(
-                {result.document_id for result in included}
-            ),
+            "document_ids": sorted({result.document_id for result in included}),
             "chunk_ids": [result.chunk_id for result in included],
         }
         rag_retrievals_total.labels("success").inc()
-        rag_retrieval_duration_seconds.observe(
-            metadata["retrieval_duration_seconds"]
-        )
+        rag_retrieval_duration_seconds.observe(metadata["retrieval_duration_seconds"])
         rag_chunks_retrieved.set(len(raw))
         rag_chunks_included.set(len(included))
         return included, metadata
