@@ -1,5 +1,5 @@
 import { apiRequest } from "./client";
-import type { Job, Profile, Resume, User } from "../types";
+import type { Job, MonitoringRange, MonitoringResponse, Profile, Resume, User } from "../types";
 
 export const profilesApi = {
   list: (offset = 0, limit = 20) =>
@@ -67,6 +67,13 @@ export const adminApi = {
     apiRequest<User>(`/api/v1/admin/users/${id}/approval`, {
       method: "PATCH",
       body: { is_approved: isApproved },
+    }),
+};
+
+export const monitoringApi = {
+  get: (range: MonitoringRange) =>
+    apiRequest<MonitoringResponse>(`/api/v1/admin/monitoring?range=${range}`, {
+      timeoutMs: 15_000,
     }),
 };
 

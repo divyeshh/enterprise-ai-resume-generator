@@ -11,14 +11,20 @@ import JobsPage from "./pages/JobsPage";
 import GeneratePage from "./pages/GeneratePage";
 import ResumesPage from "./pages/ResumesPage";
 import ResumeDetailPage from "./pages/ResumeDetailPage";
-import AdminPage from "./pages/AdminPage";
+import AdminPage, { AdminDashboard } from "./pages/AdminPage";
 import HealthPage from "./pages/HealthPage";
+import MonitoringPage from "./pages/MonitoringPage";
 
 function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
   if (adminOnly && user.role !== "admin") return <Navigate to="/" replace />;
   return children;
+}
+
+function HomePage() {
+  const { user } = useAuth();
+  return user?.role === "admin" ? <AdminDashboard /> : <DashboardPage />;
 }
 
 function AppRoutes() {
@@ -40,18 +46,26 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<DashboardPage />} />
+        <Route index element={<HomePage />} />
         <Route path="profiles" element={<ProfilesPage />} />
         <Route path="jobs" element={<JobsPage />} />
         <Route path="generate" element={<GeneratePage />} />
         <Route path="resumes" element={<ResumesPage />} />
         <Route path="resumes/:resumeId" element={<ResumeDetailPage />} />
-        <Route path="health" element={<HealthPage />} />
+        <Route path="health" element={<ProtectedRoute adminOnly><HealthPage /></ProtectedRoute>} />
         <Route
           path="admin"
           element={
             <ProtectedRoute adminOnly>
               <AdminPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="monitoring"
+          element={
+            <ProtectedRoute adminOnly>
+              <MonitoringPage />
             </ProtectedRoute>
           }
         />

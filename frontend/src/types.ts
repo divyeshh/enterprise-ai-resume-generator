@@ -45,3 +45,32 @@ export type Resume = {
   created_at: string;
   updated_at: string;
 };
+
+export type MonitoringRange = "5m" | "1h" | "6h" | "24h";
+
+export type MonitoringResponse = {
+  services: {
+    database_ready: boolean;
+    provider: string;
+    model: string;
+    rag_enabled: boolean;
+    rag_ready: boolean;
+    rag_documents: number;
+    rag_chunks: number;
+  };
+  prometheus: {
+    status: "available" | "partial" | "unavailable";
+    range: MonitoringRange;
+    observed_at: string;
+    metrics: Record<string, number | null>;
+    series: Record<string, { timestamp: number; value: number }[]>;
+    alerts: {
+      name: string;
+      severity: "critical" | "warning" | "info" | "unknown";
+      state: "firing" | "pending";
+      active_at: string | null;
+    }[];
+    alerts_available: boolean;
+    unavailable_queries: string[];
+  };
+};

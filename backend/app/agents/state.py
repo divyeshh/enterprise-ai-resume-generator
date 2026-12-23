@@ -19,6 +19,7 @@ class ResumeGenerationState(TypedDict, total=False):
     profile_analysis: dict[str, Any] | None
     ats_analysis: dict[str, Any] | None
     resume_document: dict[str, Any] | None
+    last_valid_resume_document: dict[str, Any] | None
     review_result: dict[str, Any] | None
     revision_count: int
     current_stage: str
@@ -33,4 +34,5 @@ class ResumeGenerationState(TypedDict, total=False):
     execution_metadata: GenerationExecutionMetadata
     llm_call_budget: int
     retrieval_metadata: dict[str, Any] | None
+    retrieval_cache: dict[str, Any]
     max_revisions: int

@@ -100,3 +100,11 @@ class ReviewResult(BaseModel):
         max_length=200,
     )
     remaining_limitations: list[str] = Field(default_factory=list, max_length=100)
+
+    @property
+    def approved_for_completion(self) -> bool:
+        return (
+            self.approved
+            and self.quality_assessment != "needs_revision"
+            and not any(issue.severity == "blocking" for issue in self.factual_issues)
+        )

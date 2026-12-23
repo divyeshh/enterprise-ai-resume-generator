@@ -1,0 +1,101 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { resumesApi } from "../api/resources";
+import ResumeDetailPage from "../pages/ResumeDetailPage";
+
+vi.mock("../api/resources", () => ({ resumesApi: { get: vi.fn() } }));
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+test("shows the safe failure message without inventing a resume preview", async () => {
+  vi.mocked(resumesApi.get).mockResolvedValueOnce({
+    id: "synthetic-id",
+    candidate_profile_id: "synthetic-profile",
+    job_description_id: "synthetic-job",
+    title: "Synthetic resume",
+    generation_status: "failed",
+    resume_json: null,
+    ats_evaluation: null,
+    review_results: null,
+    failure_info: { message: "Profile analysis could not be completed." },
+    current_stage: "failed",
+    execution_metadata: null,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/resumes/synthetic-id"]}>
+        <Routes><Route path="/resumes/:resumeId" element={<ResumeDetailPage />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Profile analysis could not be completed.",
+  );
+  expect(screen.getByText("No resume draft is available.")).toBeInTheDocument();
+  expect(screen.queryByText("Synthetic Candidate")).not.toBeInTheDocument();
+});
+
+test("renders stored resume sections and blocks export for factual issues", async () => {
+  vi.mocked(resumesApi.get).mockResolvedValueOnce({
+    id: "synthetic-id",
+    candidate_profile_id: "synthetic-profile",
+    job_description_id: "synthetic-job",
+    title: "Synthetic resume",
+    generation_status: "needs_review",
+    resume_json: {
+      contact: { full_name: "Synthetic Candidate", email: "synthetic@example.com" },
+      target_role: "Engineer",
+      professional_summary: "Synthetic engineer.",
+      technical_skills: [{ category: "Languages", skills: ["Python", "SQL"] }],
+      employment: [{
+        job_title: "Engineer", employer: "Synthetic Company",
+        responsibilities: ["Built an API."], achievements: ["Improved testing."],
+      }],
+      projects: [{ name: "Synthetic Project", description: "Built a service." }],
+      education: [{ institution: "Synthetic University", degree: "BS" }],
+      certifications: [{ name: "Synthetic Certificate", issuer: "Synthetic Issuer" }],
+    },
+    ats_evaluation: {
+      alignment_score: 35,
+      matched_requirements: [{ requirement: "Python" }],
+      missing_requirements: [{ requirement: "Kubernetes" }],
+    },
+    review_results: {
+      approved: false,
+      quality_assessment: "needs_revision",
+      factual_issues: [{ severity: "blocking", message: "Remove unsupported certification." }],
+      revision_instructions: ["Remove the certification."],
+    },
+    failure_info: null,
+    current_stage: "needs_review",
+    execution_metadata: null,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/resumes/synthetic-id"]}>
+        <Routes><Route path="/resumes/:resumeId" element={<ResumeDetailPage />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("Built an API.")).toBeInTheDocument();
+  expect(screen.getByText("Python, SQL")).toBeInTheDocument();
+  expect(screen.getByText("Synthetic Project")).toBeInTheDocument();
+  expect(screen.getByText(/Synthetic University/)).toBeInTheDocument();
+  expect(screen.getByText(/Synthetic Certificate/)).toBeInTheDocument();
+  expect(screen.getByText("Kubernetes")).toBeInTheDocument();
+  expect(screen.getByText(/Remove unsupported certification/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Download PDF/ })).toBeDisabled();
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+});

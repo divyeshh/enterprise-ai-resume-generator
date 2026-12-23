@@ -172,6 +172,7 @@ def test_export_ownership_and_status(client, db_session) -> None:
         title="Synthetic Resume",
         generation_status=ResumeGenerationStatus.COMPLETED,
         resume_json=load_resume(),
+        review_results={"approved": True, "quality_assessment": "good"},
         profile_snapshot=load_resume(),
         job_snapshot={
             "title": "Synthetic Job",
@@ -195,6 +196,16 @@ def test_export_ownership_and_status(client, db_session) -> None:
     assert pending.status_code == 200
     assert pending.headers["content-type"].startswith("application/pdf")
     assert pending.headers["cache-control"] == "no-store"
+
+    resume.review_results = {"approved": True, "quality_assessment": "needs_revision"}
+    session.commit()
+    detail = client.get(f"/api/v1/resumes/{resume.id}", headers=owner_headers)
+    assert detail.json()["generation_status"] == "needs_review"
+    assert client.get(
+        f"/api/v1/resumes/{resume.id}/export/pdf",
+        headers=owner_headers,
+        params={"acknowledge_review": "true"},
+    ).status_code == 409
 
 
 def test_needs_review_requires_acknowledgment(client, db_session) -> None:
@@ -228,6 +239,7 @@ def test_needs_review_requires_acknowledgment(client, db_session) -> None:
         title="Needs Review Resume",
         generation_status=ResumeGenerationStatus.NEEDS_REVIEW,
         resume_json=load_resume(),
+        review_results={"approved": False, "quality_assessment": "needs_revision"},
         profile_snapshot=load_resume(),
         job_snapshot={
             "title": "Synthetic Job",
@@ -250,3 +262,21 @@ def test_needs_review_requires_acknowledgment(client, db_session) -> None:
         params={"acknowledge_review": "true"},
     )
     assert accepted.status_code == 200
+
+    resume.review_results = {
+        "approved": False,
+        "quality_assessment": "needs_revision",
+        "factual_issues": [{
+            "severity": "blocking",
+            "code": "unsupported_certification",
+            "message": "Remove the unsupported certification.",
+        }],
+    }
+    session.commit()
+    blocked = client.get(
+        f"/api/v1/resumes/{resume.id}/export/docx",
+        headers=headers,
+        params={"acknowledge_review": "true"},
+    )
+    assert blocked.status_code == 409
+    assert "blocking factual issues" in blocked.json()["detail"]

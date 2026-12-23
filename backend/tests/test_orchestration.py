@@ -1,8 +1,11 @@
 
+import asyncio
 import json
 
 import pytest
 
+from app.agents.inputs import ReviewerInput
+from app.agents.reviewer_agent import ReviewerAgent
 from app.agents.schemas import (
     ATSAnalysis,
     ATSRequirement,
@@ -105,6 +108,31 @@ def review_response(approved: bool = True) -> str:
         evidence_references=[],
         remaining_limitations=[],
     ).model_dump_json()
+
+
+@pytest.mark.anyio
+async def test_reviewer_blocks_summary_with_no_candidate_evidence() -> None:
+    agent = ReviewerAgent(MockLLMProvider(structured_responses=[review_response()]))
+    result, _ = await agent.execute(
+        ReviewerInput(
+            profile={**PROFILE, "professional_summary": None},
+            job_description=JOB,
+            resume_document={
+                "contact": PROFILE["contact"],
+                "professional_summary": "An unsupported summary.",
+                "technical_skills": [],
+                "certifications": [],
+                "achievements": [],
+            },
+        ),
+        "correlation-summary",
+    )
+    assert not result.approved
+    assert any(
+        issue.code == "unsupported_professional_summary"
+        and issue.severity == "blocking"
+        for issue in result.factual_issues
+    )
 
 
 @pytest.mark.anyio
@@ -212,3 +240,107 @@ async def test_deadline_status_preserves_last_valid_draft() -> None:
     status = "needs_review" if last_valid else "failed"
     assert status == "needs_review"
     assert state["ats_analysis"] is not None
+
+
+@pytest.mark.anyio
+async def test_review_needing_revision_cannot_be_completed() -> None:
+    contradictory_review = ReviewResult(
+        approved=True,
+        quality_assessment="needs_revision",
+        factual_issues=[{
+            "severity": "warning",
+            "code": "unsupported_claim",
+            "message": "Check the candidate's stated evidence.",
+        }],
+    ).model_dump_json()
+    provider = MockLLMProvider(structured_responses=[
+        profile_response(), ats_response(), resume_response(), contradictory_review,
+    ])
+    workflow = ResumeGenerationWorkflow(provider, max_revisions=0)
+    state = {
+        "generation_id": "synthetic-contradiction",
+        "user_id": "synthetic-user",
+        "correlation_id": "synthetic-correlation",
+        "candidate_profile_snapshot": PROFILE,
+        "job_description_snapshot": JOB,
+    }
+
+    result = await workflow.run(state)
+
+    assert result["generation_status"] == "needs_review"
+    assert result["review_result"]["approved"] is False
+    assert result["review_result"]["revision_instructions"]
+
+
+@pytest.mark.anyio
+async def test_failed_revision_does_not_replace_or_reapprove_draft() -> None:
+    provider = MockLLMProvider(structured_responses=[
+        profile_response(), ats_response(), resume_response(), review_response(False),
+        "invalid JSON",
+    ])
+    workflow = ResumeGenerationWorkflow(provider, max_revisions=2)
+    state = {
+        "generation_id": "synthetic-revision-failure",
+        "user_id": "synthetic-user",
+        "correlation_id": "synthetic-correlation",
+        "candidate_profile_snapshot": PROFILE,
+        "job_description_snapshot": JOB,
+    }
+
+    result = await workflow.run(state)
+
+    assert result["generation_status"] == "needs_review"
+    assert result["resume_document"]["contact"] == PROFILE["contact"] | {
+        "phone": None, "location": None,
+    }
+    assert result["review_result"]["approved"] is False
+    assert result["execution_metadata"]["completed_revisions"] == 0
+    assert result["execution_metadata"]["llm_call_count"] == 5
+
+
+@pytest.mark.anyio
+async def test_reviewer_failure_keeps_valid_draft_for_review() -> None:
+    provider = MockLLMProvider(structured_responses=[
+        profile_response(), ats_response(), resume_response(),
+    ])
+    workflow = ResumeGenerationWorkflow(provider)
+    state = {
+        "generation_id": "synthetic-review-failure",
+        "user_id": "synthetic-user",
+        "correlation_id": "synthetic-correlation",
+        "candidate_profile_snapshot": PROFILE,
+        "job_description_snapshot": JOB,
+    }
+
+    result = await workflow.run(state)
+
+    assert result["generation_status"] == "needs_review"
+    assert result["resume_document"] is not None
+    assert result["ats_analysis"] is not None
+
+
+@pytest.mark.anyio
+async def test_deadline_keeps_completed_graph_checkpoints() -> None:
+    class SlowReviewerProvider(MockLLMProvider):
+        async def generate_structured(self, request):
+            if request.output_model is ReviewResult:
+                await asyncio.sleep(10)
+            return await super().generate_structured(request)
+
+    provider = SlowReviewerProvider(structured_responses=[
+        profile_response(), ats_response(), resume_response(),
+    ])
+    workflow = ResumeGenerationWorkflow(provider)
+    state = {
+        "generation_id": "synthetic-timeout",
+        "user_id": "synthetic-user",
+        "correlation_id": "synthetic-correlation",
+        "candidate_profile_snapshot": PROFILE,
+        "job_description_snapshot": JOB,
+    }
+
+    with pytest.raises(TimeoutError):
+        await asyncio.wait_for(workflow.run(state), timeout=0.2)
+
+    assert state["ats_analysis"] is not None
+    assert state["last_valid_resume_document"] is not None

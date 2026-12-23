@@ -7,9 +7,15 @@ FastAPI middleware records normalized route request counts, duration and active 
 The generation executor records outcomes, active work and duration. Agent, provider,
 RAG and MCP services add bounded safe instrumentation.
 
-Prometheus, Grafana and Alertmanager are monitoring-only Docker services. They bind
-to loopback ports only. Grafana credentials must be changed locally and must not be
-committed.
+Prometheus is the only required external monitoring service. It scrapes FastAPI
+and stores local history in a named volume. The React administrator monitoring
+page obtains predefined aggregated queries and sanitized alert states through
+an authenticated administrator-only backend API. The API does not accept
+arbitrary queries or upstream URLs, and uses bounded timeouts and caching.
+Prometheus evaluates the alert rules independently; external notification
+routing, grouping, silencing and delivery require optional Alertmanager.
+Grafana and the local alert receiver are optional. Published monitoring ports
+bind to loopback; protect the local machine and never commit Grafana credentials.
 
 ## Metrics
 
@@ -27,6 +33,7 @@ The main metric families include:
 - `resumeforge_agent_duration_seconds`
 - `resumeforge_llm_requests_total`
 - `resumeforge_llm_retries_total`
+- `resumeforge_llm_rate_limit_events_total`
 - `resumeforge_llm_input_tokens_total`
 - `resumeforge_llm_output_tokens_total`
 - `resumeforge_rag_retrieval_duration_seconds`
@@ -55,11 +62,10 @@ are provider-reported usage when returned and are not synthesized by this app.
 
 ```powershell
 Set-Location C:\Users\chdiv\Desktop\LLMaxis\enterprise-ai-resume-generator
-$env:GRAFANA_ADMIN_PASSWORD = "ChangeMe-Synthetic-Local"
-docker compose -f docker-compose.monitoring.yml up -d
+docker compose -f docker-compose.monitoring.yml up -d --no-build --pull never prometheus
 ```
 
-Start the backend on port 8000 and use loopback Prometheus targets:
+Start the backend separately on port 8000 using the desired local provider:
 
 ```powershell
 Set-Location backend
@@ -69,16 +75,52 @@ Set-Location backend
 Service URLs:
 
 - Prometheus: http://127.0.0.1:9090
-- Alertmanager: http://127.0.0.1:9093
-- Grafana: http://127.0.0.1:3000
-- Local receiver: http://127.0.0.1:8080
+- Administrator dashboard: http://127.0.0.1:5173/monitoring (administrator login required)
 
-Stop the monitoring stack:
+Stop Prometheus without deleting its volume:
 
 ```powershell
 Set-Location C:\Users\chdiv\Desktop\LLMaxis\enterprise-ai-resume-generator
-docker compose -f docker-compose.monitoring.yml down
+docker compose -f docker-compose.monitoring.yml stop prometheus
 ```
+
+### Optional alert delivery and Grafana
+
+The optional `alerts` profile starts Alertmanager and the local receiver:
+
+```powershell
+Set-Location C:\Users\chdiv\Desktop\LLMaxis\enterprise-ai-resume-generator
+docker compose -f docker-compose.monitoring.yml --profile alerts up -d --no-build --pull never
+docker compose -f docker-compose.monitoring.yml --profile alerts stop alertmanager receiver
+```
+
+For optional Grafana, provide its password interactively in the same PowerShell
+session. The password is not echoed; do not commit it. The images must already
+be present for the `--pull never` command.
+
+```powershell
+Set-Location C:\Users\chdiv\Desktop\LLMaxis\enterprise-ai-resume-generator
+$env:GRAFANA_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Grafana password' -AsSecureString)).Password
+docker compose -f docker-compose.monitoring.yml -f docker-compose.monitoring.grafana.yml up -d --no-build --pull never grafana
+docker compose -f docker-compose.monitoring.yml -f docker-compose.monitoring.grafana.yml stop grafana
+Remove-Item Env:GRAFANA_ADMIN_PASSWORD
+```
+
+Optional URLs: Alertmanager http://127.0.0.1:9093, local receiver
+http://127.0.0.1:8080, Grafana http://127.0.0.1:3000.
+
+### Limitations
+
+The dashboard displays `N/A` or `No data` when a series is missing or not
+finite; some failure and authorization paths are not fully instrumented.
+Counters describe the backend process and can reset after restart.
+Token totals are application-observed, not account-wide provider usage or
+remaining quota. Process CPU and memory are not whole-machine measurements
+and may be unavailable on Windows. The dashboard does not expose raw logs,
+prompts, candidate data, credentials, or unrestricted PromQL. Prometheus
+itself is a separate local service and must not be exposed publicly. The
+knowledge document count is the number of discovered source files, not a
+verified count of indexed documents; the chunk count comes from the vector store.
 
 ## PromQL examples
 

@@ -12,6 +12,7 @@ from app.api.v1.admin import router as admin_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.jobs import router as jobs_router
 from app.api.v1.me import router as me_router
+from app.api.v1.monitoring import router as monitoring_router
 from app.api.v1.profiles import router as profiles_router
 from app.api.v1.resumes import router as resumes_router
 from app.core.audit import audit_logger
@@ -21,6 +22,7 @@ from app.export.mcp_client import MCPClientService, MCPExportError
 from app.llm.base import LLMProvider
 from app.llm.exceptions import LLMError
 from app.llm.factory import create_llm_provider, get_llm_provider
+from app.observability.dashboard import PrometheusMonitor
 from app.observability.metrics import (
     metrics_payload,
 )
@@ -44,6 +46,7 @@ def create_app() -> FastAPI:
             provider = create_llm_provider(settings)
             app.state.llm_provider = provider
         executor = GenerationExecutor(provider, settings)
+        app.state.monitoring_service = PrometheusMonitor()
         app.state.rag_available = False
         app.state.rag_document_count = 0
         app.state.rag_chunk_count = 0
@@ -112,6 +115,7 @@ def create_app() -> FastAPI:
     application.include_router(auth_router, prefix="/api/v1")
     application.include_router(me_router, prefix="/api/v1")
     application.include_router(admin_router, prefix="/api/v1")
+    application.include_router(monitoring_router, prefix="/api/v1")
     application.include_router(profiles_router, prefix="/api/v1")
     application.include_router(jobs_router, prefix="/api/v1")
     application.include_router(resumes_router, prefix="/api/v1")

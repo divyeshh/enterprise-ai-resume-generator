@@ -238,7 +238,7 @@ class ResumeGenerationWorkflow:
         self,
         state: ResumeGenerationState,
     ) -> ResumeGenerationState:
-        if state["generation_status"] == "failed":
+        if state["generation_status"] in {"failed", "needs_review"}:
             return state
         state["current_stage"] = "reviewer"
         try:
@@ -264,22 +264,26 @@ class ResumeGenerationWorkflow:
             state["execution_metadata"].setdefault("agent_metadata", []).append(
                 metadata.model_dump(mode="json")
             )
-            if result.approved:
+            if result.approved_for_completion:
                 state["generation_status"] = "completed"
                 state["current_stage"] = "completed"
             else:
                 revision_count = int(state.get("revision_count", 0))
-                next_revision = revision_count + 1
-                state["revision_count"] = next_revision
-                state["execution_metadata"]["revision_count"] = next_revision
-                generation_revisions_requested.inc()
-                if next_revision >= state.get("max_revisions", self.max_revisions):
+                if revision_count >= state.get("max_revisions", self.max_revisions):
                     state["generation_status"] = "needs_review"
                     state["current_stage"] = "needs_review"
                 else:
+                    next_revision = revision_count + 1
+                    state["revision_count"] = next_revision
+                    state["execution_metadata"]["revision_count"] = next_revision
+                    generation_revisions_requested.inc()
                     state["generation_status"] = "running"
         except Exception as exc:
-            state["generation_status"] = "failed"
+            status = (
+                "needs_review" if state.get("last_valid_resume_document") else "failed"
+            )
+            state["generation_status"] = status
+            state["current_stage"] = status
             state["safe_error"] = {
                 "code": exc.__class__.__name__,
                 "message": "Resume review could not be completed.",
@@ -331,10 +335,11 @@ class ResumeGenerationWorkflow:
         state["revision_count"] = 0
         state["max_revisions"] = self.max_revisions
         state["llm_call_budget"] = self.llm_call_budget
-        result = await self.compiled.ainvoke(state)
-        if "retrieval_metadata" in result:
-            result["execution_metadata"]["retrieval"] = result[
+        async for result in self.compiled.astream(state, stream_mode="values"):
+            state.update(result)
+        if "retrieval_metadata" in state:
+            state["execution_metadata"]["retrieval"] = state[
                 "retrieval_metadata"
             ]
-        result["execution_metadata"]["completed_at"] = datetime.now(UTC).isoformat()
-        return result
+        state["execution_metadata"]["completed_at"] = datetime.now(UTC).isoformat()
+        return state

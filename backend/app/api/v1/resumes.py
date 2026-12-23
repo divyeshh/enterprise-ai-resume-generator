@@ -2,9 +2,11 @@ import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import Response
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents.schemas import ReviewResult
 from app.core.auth import get_current_user
 from app.db.session import get_db
 from app.export.mcp_client import MCPClientService, MCPExportError
@@ -98,17 +100,27 @@ async def generate_resume(
 
 
 def response_from_resume(resume: Resume) -> ResumeResponse:
+    status_value = resume.generation_status.value
+    current_stage = resume.current_stage
+    if resume.generation_status == ResumeGenerationStatus.COMPLETED:
+        try:
+            review = ReviewResult.model_validate(resume.review_results)
+        except ValidationError:
+            review = None
+        if review is None or not review.approved_for_completion:
+            status_value = ResumeGenerationStatus.NEEDS_REVIEW.value
+            current_stage = status_value
     return ResumeResponse(
         id=resume.id,
         candidate_profile_id=resume.candidate_profile_id,
         job_description_id=resume.job_description_id,
         title=resume.title,
-        generation_status=resume.generation_status.value,
+        generation_status=status_value,
         resume_json=resume.resume_json,
         ats_evaluation=resume.ats_evaluation,
         review_results=resume.review_results,
         failure_info=resume.failure_info,
-        current_stage=resume.current_stage,
+        current_stage=current_stage,
         execution_metadata=resume.execution_metadata,
         created_at=resume.created_at,
         updated_at=resume.updated_at,
@@ -235,6 +247,26 @@ async def export_resume(
             status_code=status.HTTP_409_CONFLICT,
             detail="Resume is not exportable",
         )
+    try:
+        review = ReviewResult.model_validate(resume.review_results)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A valid resume review is required before export",
+        ) from exc
+    if any(issue.severity == "blocking" for issue in review.factual_issues):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Resolve blocking factual issues before export",
+        )
+    if (
+        resume.generation_status == ResumeGenerationStatus.COMPLETED
+        and not review.approved_for_completion
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Resume review requires revision before export",
+        )
     if not resume.resume_json:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -242,7 +274,7 @@ async def export_resume(
         )
     try:
         ResumeDocument.model_validate(resume.resume_json)
-    except Exception as exc:
+    except ValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Resume content is not validated",

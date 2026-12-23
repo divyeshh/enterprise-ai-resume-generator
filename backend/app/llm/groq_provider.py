@@ -31,6 +31,7 @@ from app.llm.schemas import (
 from app.observability.metrics import (
     llm_input_tokens,
     llm_output_tokens,
+    llm_rate_limit_events,
     llm_request_duration_seconds,
     llm_requests_total,
     llm_retries_total,
@@ -152,8 +153,7 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                 return response_value
             except RateLimitError as exc:
                 last_error = exc
-                llm_retries_total.labels("groq", "rate_limit").inc()
-                llm_retries_total.labels("groq", "rate_limit").inc()
+                llm_rate_limit_events.labels("groq").inc()
                 retry_after = getattr(
                     getattr(exc, "response", None),
                     "headers",
@@ -161,6 +161,7 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                 ).get("retry-after")
                 if attempt >= self.settings.llm_max_retries:
                     break
+                llm_retries_total.labels("groq", "rate_limit").inc()
                 await asyncio.sleep(
                     float(retry_after)
                     if retry_after
@@ -170,8 +171,10 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                 last_error = exc
                 if attempt >= self.settings.llm_max_retries:
                     break
+                llm_retries_total.labels("groq", exc.__class__.__name__).inc()
                 await asyncio.sleep(0.5 * (2**attempt))
             except (AuthenticationError, NotFoundError) as exc:
+                llm_requests_total.labels("groq", "text", "failure").inc()
                 raise InvalidResponseError(
                     "Groq authentication or model configuration failed"
                 ) from exc
@@ -179,7 +182,12 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                 last_error = exc
                 if attempt >= self.settings.llm_max_retries:
                     break
+                llm_retries_total.labels("groq", exc.__class__.__name__).inc()
                 await asyncio.sleep(0.5 * (2**attempt))
+            except InvalidResponseError:
+                llm_requests_total.labels("groq", "text", "failure").inc()
+                raise
+        llm_requests_total.labels("groq", "text", "failure").inc()
         raise RetryExhaustedError("Groq inference retries exhausted") from last_error
 
     async def generate_structured(
@@ -256,8 +264,10 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                 return response_value
             except RateLimitError as exc:
                 last_error = exc
+                llm_rate_limit_events.labels("groq").inc()
                 if attempt >= self.settings.llm_max_retries:
                     break
+                llm_retries_total.labels("groq", "rate_limit").inc()
                 retry_after = getattr(
                     getattr(exc, "response", None),
                     "headers",
@@ -276,16 +286,23 @@ class GroqProvider(LLMProvider[T], Generic[T]):
                 last_error = exc
                 if attempt >= self.settings.llm_max_retries:
                     break
+                llm_retries_total.labels("groq", exc.__class__.__name__).inc()
                 await asyncio.sleep(0.5 * (2**attempt))
             except (InvalidJSONError, SchemaValidationError) as exc:
                 last_error = exc
                 if attempt >= self.settings.llm_max_retries:
                     break
+                llm_retries_total.labels("groq", exc.__class__.__name__).inc()
                 await asyncio.sleep(0.5 * (2**attempt))
             except (AuthenticationError, NotFoundError) as exc:
+                llm_requests_total.labels("groq", "structured", "failure").inc()
                 raise InvalidResponseError(
                     "Groq authentication or model configuration failed"
                 ) from exc
+            except (APIStatusError, InvalidResponseError):
+                llm_requests_total.labels("groq", "structured", "failure").inc()
+                raise
+        llm_requests_total.labels("groq", "structured", "failure").inc()
         raise RetryExhaustedError(
             "Groq structured inference retries exhausted"
         ) from last_error

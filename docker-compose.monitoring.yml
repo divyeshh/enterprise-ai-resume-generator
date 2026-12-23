@@ -11,11 +11,10 @@ services:
       - prometheus_data:/prometheus
     ports:
       - "127.0.0.1:9090:9090"
-    depends_on:
-      - alertmanager
     restart: unless-stopped
 
   alertmanager:
+    profiles: ["alerts"]
     image: prom/alertmanager:v0.28.1
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
@@ -27,6 +26,7 @@ services:
     restart: unless-stopped
 
   receiver:
+    profiles: ["alerts"]
     image: python:3.12-slim
     command:
       - python
@@ -37,22 +37,5 @@ services:
       - "127.0.0.1:8080:8080"
     restart: unless-stopped
 
-  grafana:
-    image: grafana/grafana:12.2.0
-    environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD before starting monitoring}
-      GF_USERS_ALLOW_SIGN_UP: "false"
-    volumes:
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - grafana_data:/var/lib/grafana
-    ports:
-      - "127.0.0.1:3000:3000"
-    depends_on:
-      - prometheus
-    restart: unless-stopped
-
 volumes:
   prometheus_data:
-  grafana_data:

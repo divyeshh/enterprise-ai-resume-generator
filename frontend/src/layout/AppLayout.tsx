@@ -15,12 +15,18 @@ import {
 
 import { useAuth } from "../app/auth-context";
 
-const baseLinks = [
+const userLinks = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/profiles", label: "Candidate Profiles", icon: Users },
   { to: "/jobs", label: "Job Descriptions", icon: BriefcaseBusiness },
   { to: "/generate", label: "Generate Resume", icon: WandSparkles },
   { to: "/resumes", label: "Resume History", icon: FileText },
+];
+
+const adminLinks = [
+  { to: "/", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/admin", label: "Administration", icon: ShieldCheck },
+  { to: "/monitoring", label: "Monitoring", icon: Activity },
   { to: "/health", label: "System Health", icon: Activity },
 ];
 
@@ -28,10 +34,7 @@ export default function AppLayout() {
   const [open, setOpen] = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const links =
-    user?.role === "admin"
-      ? [...baseLinks, { to: "/admin", label: "Administration", icon: ShieldCheck }]
-      : baseLinks;
+  const links = user?.role === "admin" ? adminLinks : userLinks;
 
   const handleLogout = () => {
     logout();

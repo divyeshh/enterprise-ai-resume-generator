@@ -2,7 +2,7 @@
 
 ResumeForge AI is a production-style, zero-cost Enterprise AI Resume Generator Agent. It accepts candidate evidence and a target job description, analyzes candidate qualifications, performs explainable ATS-oriented optimization, generates a resume without inventing facts, reviews the result, and prepares structured JSON for PDF and DOCX export.
 
-The repository is currently in **Phase 11**. It includes FastAPI, PostgreSQL/SQLite persistence, authentication, candidate/job/resume schemas, Groq/Ollama/mock providers, four LangGraph agents, local RAG, MCP PDF/DOCX export, React, Docker and local Prometheus/Grafana monitoring.
+The repository is undergoing **Phase 13 product-quality work**. It includes FastAPI, PostgreSQL/SQLite persistence, authentication, candidate/job/resume schemas, Groq/Ollama/mock providers, four LangGraph agents, local RAG, MCP PDF/DOCX export, React, Docker and local Prometheus monitoring. Grafana and Alertmanager are optional. Resume upload, improved grounded writing, and the remaining Phase 13 work are not yet complete.
 
 ## Architecture
 
@@ -29,10 +29,10 @@ enterprise-ai-resume-generator/
 │   │   ├── api/v1/
 │   │   └── core/
 │   └── tests/
-├── frontend/                # React interface — future phase
+├── frontend/                # React interface
 ├── mcp_server/              # Official MCP stdio server and document tools
-├── knowledge-base/          # Curated RAG documents — future phase
-├── monitoring/              # Prometheus and Grafana — future phase
+├── knowledge-base/          # Curated RAG documents
+├── monitoring/              # Prometheus and optional Grafana/Alertmanager
 ├── docs/                    # Architecture and progress documentation
 └── tests/                   # Cross-component tests — future phase
 ```
@@ -246,7 +246,7 @@ Invoke-WebRequest `
     -OutFile "synthetic_resume.docx"
 ```
 
-For `needs_review` records, add `?acknowledge_review=true` only after the user has reviewed the draft.
+For `needs_review` records with a valid review and no blocking factual issues, add `?acknowledge_review=true` only after the user has reviewed the draft. Resumes without a valid review or with blocking factual issues cannot be exported.
 
 ## Phase 8 frontend setup
 
@@ -282,19 +282,19 @@ npm run test:e2e
 
 ## Configuration
 
-Application settings are loaded from environment variables and a local `.env` file. `.env` is ignored by Git and must not contain real secrets.
+Application settings are loaded from environment variables and a local `.env` file. The `.env` file is ignored by Git; keep its secrets local and never commit or log it. Process environment variables override the file.
 
 
 Configure Groq locally only:
 
 ```powershell
 Set-Location C:\Users\chdiv\Desktop\LLMaxis\enterprise-ai-resume-generator
-Add-Content -Path .env -Value "LLM_PROVIDER=groq"
-Add-Content -Path .env -Value "LLM_MODEL=openai/gpt-oss-20b"
-Add-Content -Path .env -Value "GROQ_API_KEY="
+notepad .env
 ```
 
-Edit the final `GROQ_API_KEY=` line locally. Never commit or log the key.
+Set `LLM_PROVIDER=groq`, `LLM_MODEL=openai/gpt-oss-20b`, and your local
+`GROQ_API_KEY` in the editor without adding duplicate entries. An existing
+`LLM_PROVIDER` process override takes precedence.
 
 The benchmarked account reported:
 
@@ -350,28 +350,31 @@ docker compose down
 Use `docker compose down -v` only to intentionally delete PostgreSQL, ChromaDB and
 embedding-cache volumes.
 
-## Phase 9 observability setup
+## Local observability
 
 ```powershell
 Set-Location C:\Users\chdiv\Desktop\LLMaxis\enterprise-ai-resume-generator
-$env:GRAFANA_ADMIN_PASSWORD = "ChangeMe-Synthetic-Local"
-docker compose -f docker-compose.monitoring.yml up -d
+docker compose -f docker-compose.monitoring.yml up -d --no-build --pull never prometheus
+docker compose -f docker-compose.monitoring.yml stop prometheus
 ```
 
-Prometheus: http://127.0.0.1:9090
+The first command starts only Prometheus; the second stops it without deleting
+its data. Prometheus scrapes FastAPI's `/metrics` endpoint at port 8000 and
+evaluates the existing alert rules. Administrators can view bounded, predefined
+metrics and sanitized active alerts in the React monitoring page. No external
+alert notifications are delivered unless optional Alertmanager is running.
+Unavailable metrics appear as `N/A`; token totals reflect only usage observed by
+this application. The dashboard does not show account-wide quota.
 
-Grafana: http://127.0.0.1:3000
-
-Alertmanager: http://127.0.0.1:9093
-
-Backend metrics: http://127.0.0.1:8000/metrics
-
-See [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) for PromQL, alerts and shutdown commands.
+Prometheus: http://127.0.0.1:9090. Backend metrics:
+http://127.0.0.1:8000/metrics. See [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md)
+for optional Grafana and Alertmanager, security restrictions, and limitations.
 
 ## Security and cost policy
 
 - Never commit credentials, personal resume data, generated resumes or databases.
 - If an API key is pasted into chat, rotate it through the provider console before final deployment.
-- Use only free and open-source frameworks and local LLM infrastructure.
-- The planned default runtime is Ollama with a configurable local model.
-- Commercial inference providers are not a default or automatic fallback.
+- Groq is the configured cloud provider; use its free tier without enabling
+  billing. Cloud inference sends candidate content to the provider.
+- Ollama and the deterministic mock provider remain configurable alternatives;
+  there is no automatic paid-provider fallback.

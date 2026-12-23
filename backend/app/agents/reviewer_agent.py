@@ -39,25 +39,6 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
             )
         )
         result = response.value
-        source_backed_issue_codes = {
-            "unsupported_employment",
-            "unsupported_education",
-            "unsupported_achievements",
-            "unsupported_project",
-            "unsupported_skills",
-            "unsupported_technical_skill",
-            "unsupported_achievement",
-        }
-        result = result.model_copy(
-            update={
-                "factual_issues": [
-                    issue
-                    for issue in result.factual_issues
-                    if issue.code.lower().strip().replace("-", "_")
-                    not in source_backed_issue_codes
-                ]
-            }
-        )
         valid_ids = {
             str(entry.get("id"))
             for section in (
@@ -98,7 +79,7 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
             )
         profile_summary = input_data.profile.get("professional_summary")
         resume_summary = input_data.resume_document.get("professional_summary")
-        if profile_summary and resume_summary != profile_summary:
+        if resume_summary != profile_summary:
             result.factual_issues.append(
                 FactualIssue(
                     severity="blocking",
@@ -135,6 +116,28 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
                 update={"approved": False, "quality_assessment": "needs_revision"}
             )
 
+        source_certifications = {
+            (str(item.get("name", "")).strip().casefold(),
+             str(item.get("issuer", "")).strip().casefold())
+            for item in input_data.profile.get("certifications", [])
+        }
+        resume_certifications = {
+            (str(item.get("name", "")).strip().casefold(),
+             str(item.get("issuer", "")).strip().casefold())
+            for item in input_data.resume_document.get("certifications", [])
+        }
+        if not resume_certifications.issubset(source_certifications):
+            result.factual_issues.append(
+                FactualIssue(
+                    severity="blocking",
+                    code="unsupported_certification",
+                    message=(
+                        "The resume contains a certification absent "
+                        "from candidate evidence."
+                    ),
+                )
+            )
+
         source_achievements = {
             str(item.get("description", "")).strip()
             for item in input_data.profile.get("achievements", [])
@@ -162,10 +165,29 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
             issue.severity == "blocking"
             for issue in result.factual_issues
         )
-        if not blocking:
-            pass
-        else:
-            result = result.model_copy(update={"approved": False})
+        if (
+            blocking
+            or not result.approved
+            or result.quality_assessment == "needs_revision"
+        ):
+            instructions = list(result.revision_instructions)
+            for issue in result.factual_issues:
+                if issue.severity == "blocking":
+                    instruction = (
+                        "Resolve the following using candidate evidence: "
+                        f"{issue.message}"
+                    )
+                    if instruction not in instructions and len(instructions) < 100:
+                        instructions.append(instruction)
+            if not instructions:
+                instructions.append(
+                    "Resolve the reviewer findings using only candidate evidence."
+                )
+            result = result.model_copy(update={
+                "approved": False,
+                "quality_assessment": "needs_revision",
+                "revision_instructions": instructions,
+            })
         result_metadata = AgentExecutionMetadata(
             agent=self.name,
             provider=response.provider,

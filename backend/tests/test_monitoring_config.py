@@ -33,3 +33,19 @@ def test_grafana_dashboard_json_is_valid() -> None:
         dashboard = json.loads(path.read_text(encoding="utf-8"))
         assert dashboard["title"]
         assert dashboard["panels"]
+
+
+def test_prometheus_is_independent_and_integrations_are_optional() -> None:
+    compose = yaml.safe_load(
+        (ROOT / "docker-compose.monitoring.yml").read_text(encoding="utf-8")
+    )
+    services = compose["services"]
+    assert not services["prometheus"].get("depends_on")
+    assert "alerts" in services["alertmanager"]["profiles"]
+    assert "alerts" in services["receiver"]["profiles"]
+    assert "grafana" not in services
+    optional = yaml.safe_load(
+        (ROOT / "docker-compose.monitoring.grafana.yml").read_text(encoding="utf-8")
+    )
+    assert "grafana" in optional["services"]
+    assert "grafana_data" in optional["volumes"]
