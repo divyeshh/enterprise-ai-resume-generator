@@ -37,9 +37,21 @@ def generate_pdf(
     document = validate_resume(resume)
     buffer = BytesIO()
     styles = getSampleStyleSheet()
-    title_size = 17 if template_id == "classic_professional" else 18
+    title_size = (
+        20
+        if template_id == "executive_professional"
+        else 17
+        if template_id == "classic_professional"
+        else 18
+    )
     body_size = 8.5 if template_id == "compact_professional" else 9
-    margin = 0.42 if template_id == "compact_professional" else 0.55
+    margin = (
+        0.42
+        if template_id == "compact_professional"
+        else 0.65
+        if template_id == "executive_professional"
+        else 0.55
+    )
     title_style = ParagraphStyle(
         "ResumeTitle",
         parent=styles["Title"],
@@ -189,7 +201,13 @@ def generate_docx(
     document = validate_resume(resume)
     word = Document()
     section = word.sections[0]
-    margin = 28 if template_id == "compact_professional" else 36
+    margin = (
+        28
+        if template_id == "compact_professional"
+        else 44
+        if template_id == "executive_professional"
+        else 36
+    )
     section.top_margin = Pt(margin)
     section.bottom_margin = Pt(margin)
     section.left_margin = Pt(margin)

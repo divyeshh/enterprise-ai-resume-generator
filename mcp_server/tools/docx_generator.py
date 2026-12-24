@@ -9,6 +9,7 @@ def generate_resume_docx(resume: dict, template_id: str = "ats_professional") ->
         "classic_professional",
         "modern_technical",
         "compact_professional",
+        "executive_professional",
     }:
         raise ValueError("Unsupported template")
     data, checksum = generate_docx(resume, template_id)

@@ -17,6 +17,10 @@ from app.schemas.auth import (
     TokenResponse,
     UserResponse,
 )
+from app.services.resource_limits import (
+    DEFAULT_ACCESS_POLICY,
+    get_setting,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -40,6 +44,11 @@ def record_login_audit(
             metadata_json=metadata,
         )
     )
+
+
+@router.get("/registration-policy")
+def registration_policy(db: Session = Depends(get_db)) -> dict:
+    return get_setting(db, "access_policy", DEFAULT_ACCESS_POLICY)
 
 
 def user_response(user: User) -> UserResponse:
@@ -66,6 +75,17 @@ def register(
     db: Session = Depends(get_db),
 ) -> UserResponse:
     settings = get_settings()
+    access_policy = get_setting(db, "access_policy", DEFAULT_ACCESS_POLICY)
+    if not access_policy["public_registration"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Public registration is currently disabled",
+        )
+    if access_policy["registration_mode"] == "invitation_only":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Registration currently requires an invitation",
+        )
     client_ip = request.client.host if request.client else "unknown"
     key = (client_ip, "register")
     if not rate_limiter.is_allowed(key, settings.rate_limit_per_minute):

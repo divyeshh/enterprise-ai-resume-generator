@@ -9,7 +9,7 @@ from app.core.auth import get_current_user
 from app.core.config import get_settings
 from app.db.session import get_db
 from app.models.domain import CandidateProfile, Resume
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.schemas.candidate import (
     CandidateProfileCreate,
     CandidateProfileData,
@@ -21,11 +21,27 @@ from app.services.resume_import import ResumeImportError, import_resume_document
 router = APIRouter(prefix="/profiles", tags=["Candidate Profiles"])
 
 
+def require_regular_user(user: User) -> None:
+    if user.role != UserRole.USER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator accounts cannot manage candidate profiles",
+        )
+
+
 @router.get("/master", response_model=CandidateProfileResponse)
 def get_master_profile(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> CandidateProfileResponse:
+    require_regular_user(current_user)
+    from app.models.user import UserRole
+
+    if current_user.role != UserRole.USER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrators cannot create candidate profiles",
+        )
     profile = db.scalar(
         select(CandidateProfile).where(
             CandidateProfile.user_id == current_user.id,
@@ -104,6 +120,7 @@ def create_profile(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> CandidateProfileResponse:
+    require_regular_user(current_user)
     existing = db.scalar(
         select(CandidateProfile).where(
             CandidateProfile.user_id == current_user.id,
@@ -136,6 +153,7 @@ def list_profiles(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[CandidateProfileResponse]:
+    require_regular_user(current_user)
     profiles = db.scalars(
         select(CandidateProfile)
         .where(CandidateProfile.user_id == current_user.id)
@@ -152,6 +170,7 @@ def get_profile(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> CandidateProfileResponse:
+    require_regular_user(current_user)
     profile = db.scalar(
         select(CandidateProfile).where(
             CandidateProfile.id == profile_id,
@@ -173,6 +192,7 @@ def update_profile(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> CandidateProfileResponse:
+    require_regular_user(current_user)
     profile = db.scalar(
         select(CandidateProfile).where(
             CandidateProfile.id == profile_id,
@@ -184,7 +204,7 @@ def update_profile(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Profile not found",
         )
-    if not profile.is_master and not profile.is_archived:
+    if not profile.is_master or profile.is_archived:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Only the master profile can be updated",
@@ -208,12 +228,39 @@ def update_profile(
     return response_from_profile(profile)
 
 
+@router.post("/{profile_id}/make-master", response_model=CandidateProfileResponse)
+def make_profile_master(
+    profile_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> CandidateProfileResponse:
+    require_regular_user(current_user)
+    profile = db.scalar(
+        select(CandidateProfile).where(
+            CandidateProfile.id == profile_id,
+            CandidateProfile.user_id == current_user.id,
+        )
+    )
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    profiles = db.scalars(
+        select(CandidateProfile).where(CandidateProfile.user_id == current_user.id)
+    ).all()
+    for item in profiles:
+        item.is_master = item.id == profile_id
+        item.is_archived = item.id != profile_id
+    db.commit()
+    db.refresh(profile)
+    return response_from_profile(profile)
+
+
 @router.delete("/{profile_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_profile(
     profile_id: str,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> None:
+    require_regular_user(current_user)
     profile = db.scalar(
         select(CandidateProfile).where(
             CandidateProfile.id == profile_id,

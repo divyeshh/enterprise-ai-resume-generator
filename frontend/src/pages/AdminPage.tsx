@@ -159,3 +159,79 @@ export function AuditLogsPage() {
     </div>
   );
 }
+
+export function AccessSettingsPage() {
+  const settings = useQuery({
+    queryKey: ["admin-settings"],
+    queryFn: adminApi.settings.get,
+  });
+  const [registrationMode, setRegistrationMode] = useState("manual_approval");
+  const [publicRegistration, setPublicRegistration] = useState(true);
+  const [dailyOperations, setDailyOperations] = useState(5);
+  const [perUserConcurrent, setPerUserConcurrent] = useState(1);
+  const [applicationConcurrent, setApplicationConcurrent] = useState(3);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+
+  const save = async () => {
+    setError("");
+    setMessage("");
+    try {
+      await adminApi.settings.update({
+        access_policy: {
+          registration_mode: registrationMode,
+          public_registration: publicRegistration,
+        },
+        ai_limits: {
+          daily_operations: dailyOperations,
+          per_user_concurrent: perUserConcurrent,
+          application_concurrent: applicationConcurrent,
+        },
+      });
+      await settings.refetch();
+      setMessage("Registration and AI usage settings saved.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save settings.");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">Registration &amp; AI Limits</h1>
+      {settings.isLoading && <p>Loading settings...</p>}
+      {settings.isError && <p role="alert">Settings could not be loaded.</p>}
+      {message && <p role="status" className="text-sm text-emerald-700">{message}</p>}
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="font-semibold">Registration policy</h2>
+          <label className="mt-4 block text-sm">Approval mode
+            <select className="mt-1 w-full rounded-lg border border-slate-300 p-2" value={registrationMode} onChange={(event) => setRegistrationMode(event.target.value)}>
+              <option value="manual_approval">Manual administrator approval</option>
+              <option value="invitation_only">Invitation-only registration</option>
+            </select>
+          </label>
+          <label className="mt-4 flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={publicRegistration} onChange={(event) => setPublicRegistration(event.target.checked)} />
+            Allow public registration
+          </label>
+          <p className="mt-3 text-sm text-slate-500">Email verification cannot be enabled until an email delivery provider is configured.</p>
+        </section>
+        <section className="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="font-semibold">AI operation limits</h2>
+          <label className="mt-4 block text-sm">Operations per user per day
+            <input className="mt-1 w-full rounded-lg border border-slate-300 p-2" type="number" min={1} max={100} value={dailyOperations} onChange={(event) => setDailyOperations(Number(event.target.value))} />
+          </label>
+          <label className="mt-4 block text-sm">Concurrent operations per user
+            <input className="mt-1 w-full rounded-lg border border-slate-300 p-2" type="number" min={1} max={10} value={perUserConcurrent} onChange={(event) => setPerUserConcurrent(Number(event.target.value))} />
+          </label>
+          <label className="mt-4 block text-sm">Application-wide concurrent operations
+            <input className="mt-1 w-full rounded-lg border border-slate-300 p-2" type="number" min={1} max={50} value={applicationConcurrent} onChange={(event) => setApplicationConcurrent(Number(event.target.value))} />
+          </label>
+        </section>
+      </div>
+      <button className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white" onClick={save}>Save settings</button>
+    </div>
+  );
+}

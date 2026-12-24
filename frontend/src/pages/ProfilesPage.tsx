@@ -168,6 +168,7 @@ export default function ProfilesPage() {
     }
   };
   const visibleProfiles = master.data ? [master.data] : profiles.data?.filter((profile) => profile.is_master) ?? [];
+  const archivedProfiles = profiles.data?.filter((profile) => profile.is_archived) ?? [];
   const filtered = visibleProfiles.filter((profile) => {
     const candidate = text(record(profile.profile.contact).full_name);
     return `${profile.title} ${candidate} ${text(record(profile.profile.career_preferences).target_role)}`.toLowerCase().includes(query.toLowerCase());
@@ -206,6 +207,38 @@ export default function ProfilesPage() {
           </article>;
         })}
         {filtered?.length === 0 && <EmptyState title={query ? "No matching profiles" : "No profiles"} description={query ? "Try a different search." : "Create your first candidate profile."} />}
+        {archivedProfiles.length > 0 && (
+          <section className="rounded-xl border border-slate-200 bg-white p-4">
+            <h2 className="font-semibold">Archived profiles</h2>
+            <p className="mt-1 text-sm text-slate-500">Previously preserved profiles remain separate until you explicitly restore one as My Profile.</p>
+            <div className="mt-3 space-y-2">
+              {archivedProfiles.map((profile) => (
+                <div key={profile.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 p-3">
+                  <div>
+                    <p className="font-medium">{profile.title}</p>
+                    <p className="text-xs text-slate-500">Archived legacy profile</p>
+                  </div>
+                  <button
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    onClick={async () => {
+                      if (!window.confirm("Replace My Profile with this archived profile? Existing master profile data will be archived.")) return;
+                      try {
+                        await profilesApi.makeMaster(profile.id);
+                        await queryClient.invalidateQueries({ queryKey: ["profiles"] });
+                        await queryClient.invalidateQueries({ queryKey: ["master-profile"] });
+                        setMessage("Archived profile restored as My Profile.");
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : "Could not restore profile.");
+                      }
+                    }}
+                  >
+                    Restore
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
       <div className="space-y-4">
         <div className="flex gap-2 rounded-xl border border-slate-200 bg-white p-2">

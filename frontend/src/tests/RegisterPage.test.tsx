@@ -3,13 +3,23 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { register } from "../api/auth";
+import { register, registrationPolicy } from "../api/auth";
 import RegisterPage from "../pages/RegisterPage";
 
-vi.mock("../api/auth", () => ({ register: vi.fn() }));
+vi.mock("../api/auth", () => ({
+  register: vi.fn(),
+  registrationPolicy: vi.fn().mockResolvedValue({
+    registration_mode: "manual_approval",
+    public_registration: true,
+  }),
+}));
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(registrationPolicy).mockResolvedValue({
+    registration_mode: "manual_approval",
+    public_registration: true,
+  });
 });
 
 afterEach(cleanup);

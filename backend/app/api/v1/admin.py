@@ -14,6 +14,12 @@ from app.schemas.admin import (
     AuditEventResponse,
 )
 from app.schemas.auth import ActivationRequest, ApprovalRequest, UserResponse
+from app.services.resource_limits import (
+    DEFAULT_ACCESS_POLICY,
+    DEFAULT_AI_LIMITS,
+    get_setting,
+    set_setting,
+)
 
 router = APIRouter(prefix="/admin", tags=["Administration"])
 
@@ -38,6 +44,98 @@ def record_audit(
             metadata_json=metadata or {},
         )
     )
+
+
+@router.get("/settings")
+def get_administrative_settings(
+    _: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    return {
+        "access_policy": get_setting(
+            db,
+            "access_policy",
+            DEFAULT_ACCESS_POLICY,
+        ),
+        "ai_limits": get_setting(
+            db,
+            "ai_limits",
+            DEFAULT_AI_LIMITS,
+        ),
+    }
+
+
+@router.put("/settings")
+def update_administrative_settings(
+    payload: dict,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    access_policy = payload.get("access_policy")
+    ai_limits = payload.get("ai_limits")
+    if access_policy is not None:
+        mode = access_policy.get("registration_mode")
+        if mode not in {"manual_approval", "automatic_approval", "invitation_only"}:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Unsupported registration mode",
+            )
+        if mode == "automatic_approval":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "Automatic approval requires an unavailable "
+                    "email verification provider"
+                ),
+            )
+        access_policy = set_setting(
+            db,
+            "access_policy",
+            dict(access_policy),
+        )
+    else:
+        access_policy = get_setting(
+            db,
+            "access_policy",
+            DEFAULT_ACCESS_POLICY,
+        )
+    if ai_limits is not None:
+        daily = int(ai_limits.get("daily_operations", 5))
+        per_user = int(ai_limits.get("per_user_concurrent", 1))
+        app_concurrent = int(ai_limits.get("application_concurrent", 3))
+        if not 1 <= daily <= 100:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Daily AI operation limit must be between 1 and 100",
+            )
+        if not 1 <= per_user <= 10 or not 1 <= app_concurrent <= 50:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Concurrent AI limits are outside the supported range",
+            )
+        ai_limits = set_setting(
+            db,
+            "ai_limits",
+            {
+                "daily_operations": daily,
+                "per_user_concurrent": per_user,
+                "application_concurrent": app_concurrent,
+            },
+        )
+    else:
+        ai_limits = get_setting(db, "ai_limits", DEFAULT_AI_LIMITS)
+    record_audit(
+        db,
+        actor_id=admin.id,
+        target_id=None,
+        event_type="administrative_settings_changed",
+        outcome="success",
+        correlation_id=getattr(request.state, "correlation_id", None),
+        metadata={"access_policy": access_policy, "ai_limits": ai_limits},
+    )
+    db.commit()
+    return {"access_policy": access_policy, "ai_limits": ai_limits}
 
 
 def user_response(user: User) -> UserResponse:

@@ -21,6 +21,18 @@ export async function currentUser() {
   return apiRequest<User>("/api/v1/auth/me");
 }
 
+export async function registrationPolicy() {
+  return apiRequest<Record<string, boolean | string>>(
+    "/api/v1/auth/registration-policy",
+  );
+}
+
+export async function aiAllowance() {
+  return apiRequest<{ remaining_operations: number; operation_types: string[] }>(
+    "/api/v1/auth/ai-allowance",
+  );
+}
+
 export function logout() {
   setAccessToken(null);
 }

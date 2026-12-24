@@ -10,7 +10,7 @@ from app.core.audit import audit_logger
 from app.core.config import Settings
 from app.db.session import SessionLocal
 from app.llm.base import LLMProvider
-from app.models.domain import Resume, ResumeGenerationStatus
+from app.models.domain import AIReservation, Resume, ResumeGenerationStatus
 from app.observability.metrics import (
     generation_active,
     generation_duration_seconds,
@@ -237,6 +237,28 @@ class GenerationExecutor:
                 resume.generation_completed_at = datetime.now(UTC)
                 if result.get("safe_error"):
                     resume.failure_info = result["safe_error"]
+                reservation_id = (
+                    resume.execution_metadata or {}
+                ).get("ai_reservation_id")
+                if reservation_id:
+                    reservation = db.get(AIReservation, reservation_id)
+                    if reservation is not None:
+                        reservation.status = (
+                            "completed"
+                            if status in {"completed", "needs_review"}
+                            else "failed"
+                        )
+                        from app.models.domain import AIUsageEvent
+                        db.add(AIUsageEvent(
+                            user_id=resume.user_id,
+                            operation_type="resume_generation",
+                            status=(
+                                "completed"
+                                if status in {"completed", "needs_review"}
+                                else "failed"
+                            ),
+                            correlation_id=correlation_id,
+                        ))
                 db.commit()
             generation_outcomes_total.labels(status).inc()
             generation_duration_seconds.observe(time.monotonic() - started)

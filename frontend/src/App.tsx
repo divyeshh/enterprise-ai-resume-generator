@@ -16,6 +16,7 @@ import AdminPage, {
   AdminDashboard,
   GenerationActivityPage,
   AuditLogsPage,
+  AccessSettingsPage,
 } from "./pages/AdminPage";
 import HealthPage from "./pages/HealthPage";
 import MonitoringPage from "./pages/MonitoringPage";
@@ -98,6 +99,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute adminOnly>
               <AuditLogsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="admin/settings"
+          element={
+            <ProtectedRoute adminOnly>
+              <AccessSettingsPage />
             </ProtectedRoute>
           }
         />

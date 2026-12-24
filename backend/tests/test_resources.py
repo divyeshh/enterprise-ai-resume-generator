@@ -373,6 +373,46 @@ def test_internal_resume_creation_rejects_cross_user_resources(
         raise AssertionError("Cross-user resume creation unexpectedly succeeded")
 
 
+def test_registration_policy_and_ai_allowance(client, db_session) -> None:
+    policy = client.get("/api/v1/auth/registration-policy")
+    assert policy.status_code == 200
+    assert policy.json()["registration_mode"] == "manual_approval"
+    assert policy.json()["public_registration"] is True
+
+    approved_user(db_session, "allowance-admin@example.com", UserRole.ADMIN)
+    admin_headers = auth_headers(client, "allowance-admin@example.com")
+    settings = client.get("/api/v1/admin/settings", headers=admin_headers)
+    assert settings.status_code == 200
+    assert settings.json()["ai_limits"]["daily_operations"] == 5
+
+    updated = client.put(
+        "/api/v1/admin/settings",
+        headers=admin_headers,
+        json={
+            "access_policy": {
+                "registration_mode": "manual_approval",
+                "public_registration": True,
+            },
+            "ai_limits": {
+                "daily_operations": 3,
+                "per_user_concurrent": 1,
+                "application_concurrent": 2,
+            },
+        },
+    )
+    assert updated.status_code == 200
+    assert updated.json()["ai_limits"]["daily_operations"] == 3
+
+    approved_user(db_session, "allowance-user@example.com")
+    user_headers = auth_headers(client, "allowance-user@example.com")
+    allowance = client.get(
+        "/api/v1/auth/ai-allowance",
+        headers=user_headers,
+    )
+    assert allowance.status_code == 200
+    assert allowance.json()["remaining_operations"] == 3
+
+
 def test_admin_overview_and_activity_are_role_restricted(client, db_session) -> None:
     admin = approved_user(db_session, "checkpoint-admin@example.com", UserRole.ADMIN)
     regular = approved_user(db_session, "checkpoint-user@example.com")

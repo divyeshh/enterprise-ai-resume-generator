@@ -8,6 +8,7 @@ import {
   FileText,
   Activity,
   ShieldCheck,
+  Settings,
   LogOut,
   Menu,
   X,
@@ -30,6 +31,7 @@ const adminLinks = [
   { to: "/admin/audit", label: "Audit Logs", icon: ShieldCheck },
   { to: "/monitoring", label: "Monitoring", icon: Activity },
   { to: "/health", label: "System Health", icon: Activity },
+  { to: "/admin/settings", label: "Registration & Limits", icon: Settings },
 ];
 
 export default function AppLayout() {

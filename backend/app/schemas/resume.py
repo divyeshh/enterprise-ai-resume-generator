@@ -67,8 +67,7 @@ class ATSEvaluation(BaseModel):
     coverage: dict[str, float] = Field(default_factory=dict, max_length=20)
     explanation: str = Field(max_length=3000)
     disclaimer: str = (
-        "This is an explainable analysis, "
-        "not a guarantee of employer ATS results."
+        "This is an explainable analysis, not a guarantee of employer ATS results."
     )
 
 
@@ -104,6 +103,59 @@ class ResumeDocument(BaseModel):
         default_factory=dict,
         max_length=30,
     )
+
+
+class ImprovementProposalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sections: list[
+        Literal[
+            "professional_summary",
+            "technical_skills",
+            "experience",
+            "projects",
+            "overall_relevance",
+        ]
+    ] = Field(default_factory=list, max_length=5)
+
+
+class ResumeImprovement(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    section: Literal[
+        "professional_summary",
+        "technical_skills",
+        "experience",
+        "projects",
+        "overall_relevance",
+    ]
+    proposed_content: dict = Field(default_factory=dict)
+    rationale: str = Field(min_length=1, max_length=1000)
+    evidence_references: list[EvidenceReference] = Field(
+        default_factory=list,
+        max_length=20,
+    )
+
+
+class ImprovementProposalResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    proposal_id: str
+    improvements: list[ResumeImprovement] = Field(
+        default_factory=list,
+        max_length=20,
+    )
+    provider: str
+    model: str
+
+
+class TargetedImprovementOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    professional_summary: str | None = Field(default=None, max_length=4000)
+    technical_skills: list[str] = Field(default_factory=list, max_length=100)
+    experience_guidance: str | None = Field(default=None, max_length=2000)
+    project_guidance: str | None = Field(default=None, max_length=2000)
 
 
 class ResumeStatus(BaseModel):

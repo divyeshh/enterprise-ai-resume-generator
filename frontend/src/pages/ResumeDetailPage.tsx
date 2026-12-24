@@ -51,6 +51,17 @@ export default function ResumeDetailPage() {
   const [editing, setEditing] = useState(false);
   const [draftDocument, setDraftDocument] = useState<Record<string, unknown> | null>(null);
   const [templateId, setTemplateId] = useState("ats_professional");
+  const [proposal, setProposal] = useState<{
+    proposal_id: string;
+    improvements: {
+      section: string;
+      proposed_content: Record<string, unknown>;
+      rationale: string;
+      evidence_references: unknown[];
+    }[];
+  } | null>(null);
+  const [compareVersionId, setCompareVersionId] = useState("");
+  const [improvementLoading, setImprovementLoading] = useState(false);
   const queryClient = useQueryClient();
   const resume = useQuery({
     queryKey: ["resume", resumeId],
@@ -71,6 +82,13 @@ export default function ResumeDetailPage() {
       queryClient.invalidateQueries({ queryKey: ["resume", resumeId] });
       queryClient.invalidateQueries({ queryKey: ["resume-versions", resumeId] });
       setEditing(false);
+    },
+  });
+  const validateMutation = useMutation({
+    mutationFn: () => resumesApi.validate(resumeId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["resume", resumeId] });
+      queryClient.invalidateQueries({ queryKey: ["resume-versions", resumeId] });
     },
   });
 
@@ -164,11 +182,24 @@ export default function ResumeDetailPage() {
             Edit Resume
           </button>
           <button onClick={() => {
-            setDraftDocument(structuredClone(document));
-            setTemplateId(data.template_id ?? "ats_professional");
-            setEditing(true);
+            setProposal(null);
+            setImprovementLoading(true);
+            void resumesApi.improve(resumeId, [
+              "professional_summary",
+              "technical_skills",
+              "experience",
+              "projects",
+              "overall_relevance",
+            ]).then((value) => setProposal(value)).catch((error) => setDownloadError(error instanceof Error ? error.message : "Improvement proposal failed")).finally(() => setImprovementLoading(false));
           }} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold">
-            Improve Resume
+            {improvementLoading ? "Preparing improvements…" : "Improve Resume"}
+          </button>
+          <button
+            onClick={() => validateMutation.mutate()}
+            disabled={validateMutation.isPending}
+            className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold"
+          >
+            {validateMutation.isPending ? "Validating…" : "Validate Resume"}
           </button>
           <button disabled={!canDownload} onClick={() => download("pdf")} className="focus-ring inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
             <Download size={16} /> Download PDF
@@ -176,6 +207,34 @@ export default function ResumeDetailPage() {
           <button disabled={!canDownload} onClick={() => download("docx")} className="focus-ring inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold disabled:opacity-50">
             <Download size={16} /> Download DOCX
           </button>
+        </div>
+      )}
+
+      {proposal && (
+        <div className="rounded-xl border border-indigo-200 bg-white p-5">
+          <h2 className="font-semibold">Improvement proposal</h2>
+          <p className="mt-1 text-sm text-slate-500">Only accepted evidence-grounded changes should be applied. Existing resume facts are preserved.</p>
+          <div className="mt-4 space-y-3">
+            {proposal.improvements.map((item) => (
+              <div key={item.section} className="rounded-lg border border-slate-100 p-3">
+                <p className="font-medium capitalize">{item.section.replaceAll("_", " ")}</p>
+                <p className="mt-1 text-sm text-slate-600">{item.rationale}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 flex gap-3">
+            <button className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white" onClick={async () => {
+              try {
+                await resumesApi.applyImprovement(resumeId, proposal.proposal_id);
+                setProposal(null);
+                queryClient.invalidateQueries({ queryKey: ["resume", resumeId] });
+                queryClient.invalidateQueries({ queryKey: ["resume-versions", resumeId] });
+              } catch (error) {
+                setDownloadError(error instanceof Error ? error.message : "Could not apply improvement.");
+              }
+            }}>Apply proposal</button>
+            <button className="rounded-lg border border-slate-300 px-4 py-2 text-sm" onClick={() => setProposal(null)}>Reject</button>
+          </div>
         </div>
       )}
 
@@ -193,12 +252,117 @@ export default function ResumeDetailPage() {
                 <option value="classic_professional">Classic Professional</option>
                 <option value="modern_technical">Modern Technical</option>
                 <option value="compact_professional">Compact Professional</option>
+                <option value="executive_professional">Executive Professional</option>
               </select>
             </label>
           </div>
           <label className="mt-4 block text-sm">Professional summary
             <textarea className="mt-1 min-h-28 w-full rounded-lg border border-slate-300 p-2" value={typeof draftDocument.professional_summary === "string" ? draftDocument.professional_summary : ""} onChange={(event) => setDraftDocument({ ...draftDocument, professional_summary: event.target.value })} />
           </label>
+          {records(draftDocument.technical_skills).length > 0 && (
+            <fieldset className="mt-4 space-y-3">
+              <legend className="font-semibold">Technical skills</legend>
+              {records(draftDocument.technical_skills).map((category, index) => (
+                <label key={index} className="block text-sm">
+                  {text(category.category)}
+                  <textarea
+                    className="mt-1 w-full rounded-lg border border-slate-300 p-2"
+                    value={strings(category.skills).join(", ")}
+                    onChange={(event) => {
+                      const skills = records(draftDocument.technical_skills);
+                      skills[index] = { ...skills[index], skills: event.target.value.split(",").map((skill) => skill.trim()).filter(Boolean) };
+                      setDraftDocument({ ...draftDocument, technical_skills: skills });
+                    }}
+                  />
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {records(draftDocument.employment).length > 0 && (
+            <fieldset className="mt-4 space-y-4">
+              <legend className="font-semibold">Experience bullets</legend>
+              {records(draftDocument.employment).map((employment, index) => (
+                <label key={index} className="block text-sm">
+                  {[text(employment.job_title), text(employment.employer)].filter(Boolean).join(" — ") || `Employment ${index + 1}`}
+                  <textarea
+                    className="mt-1 min-h-24 w-full rounded-lg border border-slate-300 p-2"
+                    value={[...strings(employment.responsibilities), ...strings(employment.achievements)].join("\n")}
+                    onChange={(event) => {
+                      const entries = records(draftDocument.employment);
+                      entries[index] = {
+                        ...entries[index],
+                        responsibilities: event.target.value.split("\n").map((item) => item.trim()).filter(Boolean),
+                        achievements: [],
+                      };
+                      setDraftDocument({ ...draftDocument, employment: entries });
+                    }}
+                  />
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {records(draftDocument.projects).length > 0 && (
+            <fieldset className="mt-4 space-y-3">
+              <legend className="font-semibold">Projects</legend>
+              {records(draftDocument.projects).map((project, index) => (
+                <label key={index} className="block text-sm">
+                  {text(project.name) || `Project ${index + 1}`}
+                  <textarea
+                    className="mt-1 w-full rounded-lg border border-slate-300 p-2"
+                    value={text(project.description)}
+                    onChange={(event) => {
+                      const projects = records(draftDocument.projects);
+                      projects[index] = { ...projects[index], description: event.target.value };
+                      setDraftDocument({ ...draftDocument, projects });
+                    }}
+                  />
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {records(draftDocument.education).length > 0 && (
+            <fieldset className="mt-4 space-y-3">
+              <legend className="font-semibold">Education</legend>
+              {records(draftDocument.education).map((education, index) => (
+                <label key={index} className="block text-sm">
+                  Institution
+                  <input
+                    className="mt-1 w-full rounded-lg border border-slate-300 p-2"
+                    value={text(education.institution)}
+                    onChange={(event) => {
+                      const entries = records(draftDocument.education);
+                      entries[index] = { ...entries[index], institution: event.target.value };
+                      setDraftDocument({ ...draftDocument, education: entries });
+                    }}
+                  />
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {records(draftDocument.certifications).length > 0 && (
+            <fieldset className="mt-4 space-y-3">
+              <legend className="font-semibold">Certifications</legend>
+              {records(draftDocument.certifications).map((certification, index) => (
+                <label key={index} className="block text-sm">
+                  Certification
+                  <input
+                    className="mt-1 w-full rounded-lg border border-slate-300 p-2"
+                    value={`${text(certification.name)} — ${text(certification.issuer)}`.trim()}
+                    onChange={(event) => {
+                      const parts = event.target.value.split("—").map((part) => part.trim());
+                      const entries = records(draftDocument.certifications);
+                      entries[index] = {
+                        ...entries[index],
+                        name: parts[0] ?? "",
+                        issuer: parts[1] ?? "",
+                      };
+                      setDraftDocument({ ...draftDocument, certifications: entries });
+                    }}
+                  />
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div className="mt-4 flex gap-3">
             <button className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white" onClick={() => editMutation.mutate()} disabled={editMutation.isPending}>
               {editMutation.isPending ? "Saving…" : "Save New Version"}
@@ -211,6 +375,29 @@ export default function ResumeDetailPage() {
       {versions.data && versions.data.length > 0 && (
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <h2 className="font-semibold">Version History</h2>
+          <label className="mt-3 block text-sm">
+            Compare with
+            <select className="ml-2 rounded-lg border border-slate-300 p-2" value={compareVersionId} onChange={(event) => setCompareVersionId(event.target.value)}>
+              <option value="">Select a saved version</option>
+              {versions.data.map((version) => (
+                <option key={version.id} value={version.id}>
+                  {version.change_type.replaceAll("_", " ")} · {new Date(version.created_at).toLocaleString()}
+                </option>
+              ))}
+            </select>
+          </label>
+          {compareVersionId && (() => {
+            const compared = versions.data.find((version) => version.id === compareVersionId);
+            if (!compared) return null;
+            const before = typeof compared.resume_json.professional_summary === "string" ? compared.resume_json.professional_summary : "";
+            const after = typeof document?.professional_summary === "string" ? document.professional_summary : "";
+            return (
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                <div className="rounded-lg bg-slate-50 p-3 text-sm"><p className="font-semibold">Compared version summary</p><p className="mt-2">{before || "No summary"}</p></div>
+                <div className="rounded-lg bg-indigo-50 p-3 text-sm"><p className="font-semibold">Current summary</p><p className="mt-2">{after || "No summary"}</p></div>
+              </div>
+            );
+          })()}
           <div className="mt-3 space-y-2">
             {versions.data.slice(0, 10).map((version) => (
               <div key={version.id} className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 text-sm">

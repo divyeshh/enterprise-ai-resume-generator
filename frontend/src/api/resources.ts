@@ -5,6 +5,10 @@ export const profilesApi = {
   list: (offset = 0, limit = 20) =>
     apiRequest<Profile[]>(`/api/v1/profiles?offset=${offset}&limit=${limit}`),
   get: (id: string) => apiRequest<Profile>(`/api/v1/profiles/${id}`),
+  makeMaster: (id: string) =>
+    apiRequest<Profile>(`/api/v1/profiles/${id}/make-master`, {
+      method: "POST",
+    }),
   create: (payload: unknown) =>
     apiRequest<Profile>("/api/v1/profiles", { method: "POST", body: payload }),
   update: (id: string, payload: unknown) =>
@@ -69,6 +73,31 @@ export const resumesApi = {
   restoreVersion: (id: string, versionId: string) =>
     apiRequest<Resume>(
       `/api/v1/resumes/${id}/versions/${versionId}/restore`,
+      { method: "POST" },
+    ),
+  validate: (id: string) =>
+    apiRequest<Resume>(`/api/v1/resumes/${id}/validate`, {
+      method: "POST",
+    }),
+  improve: (id: string, sections: string[]) =>
+    apiRequest<{
+      proposal_id: string;
+      improvements: {
+        section: string;
+        proposed_content: Record<string, unknown>;
+        rationale: string;
+        evidence_references: unknown[];
+      }[];
+      provider: string;
+      model: string;
+    }>(`/api/v1/resumes/${id}/improvement-proposals`, {
+      method: "POST",
+      body: { sections },
+      timeoutMs: 60_000,
+    }),
+  applyImprovement: (id: string, proposalId: string) =>
+    apiRequest<Resume>(
+      `/api/v1/resumes/${id}/improvement-proposals/${proposalId}/apply`,
       { method: "POST" },
     ),
   generate: (
@@ -136,6 +165,14 @@ export const adminApi = {
       method: "POST",
       timeoutMs: 180_000,
     }),
+  settings: {
+    get: () => apiRequest<Record<string, Record<string, unknown>>>("/api/v1/admin/settings"),
+    update: (payload: Record<string, unknown>) =>
+      apiRequest<Record<string, Record<string, unknown>>>("/api/v1/admin/settings", {
+        method: "PUT",
+        body: payload,
+      }),
+  },
   setApproval: (id: string, isApproved: boolean) =>
     apiRequest<User>(`/api/v1/admin/users/${id}/approval`, {
       method: "PATCH",

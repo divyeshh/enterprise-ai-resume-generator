@@ -1,8 +1,11 @@
 from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
+from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import UserResponse
+from app.services.resource_limits import remaining_allowance
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -28,3 +31,14 @@ def me(current_user: User = Depends(get_current_user)) -> UserResponse:
 @router.get("/protected")
 def protected(current_user: User = Depends(get_current_user)) -> dict[str, str]:
     return {"status": "authorized", "user_id": current_user.id}
+
+
+@router.get("/ai-allowance")
+def ai_allowance(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    return {
+        "remaining_operations": remaining_allowance(db, current_user.id),
+        "operation_types": ["resume_generation", "resume_improvement"],
+    }

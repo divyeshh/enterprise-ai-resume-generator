@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 
 import { profilesApi, jobsApi, resumesApi } from "../api/resources";
+import { aiAllowance } from "../api/auth";
 import ErrorMessage from "../components/ErrorMessage";
 
 export default function GeneratePage() {
@@ -16,6 +17,10 @@ export default function GeneratePage() {
   const [error, setError] = useState("");
   const profile = useQuery({ queryKey: ["master-profile"], queryFn: () => profilesApi.master(), retry: false });
   const jobs = useQuery({ queryKey: ["jobs"], queryFn: () => jobsApi.list(0, 100) });
+  const allowance = useQuery({
+    queryKey: ["ai-allowance"],
+    queryFn: aiAllowance,
+  });
   const generate = useMutation({
     mutationFn: () => resumesApi.generate({
       jobDescriptionId: selectedJobId || undefined,
@@ -39,6 +44,7 @@ export default function GeneratePage() {
     }
     try {
       const result = await generate.mutateAsync();
+      void allowance.refetch();
       navigate(`/resumes/${result.generation_id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Generation could not be started");
@@ -53,6 +59,7 @@ export default function GeneratePage() {
         {profile.isLoading && <p className="text-sm text-slate-500">Loading My Profile...</p>}
         {profile.isError && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">My Profile is not ready. Upload or create it before generating a resume.</p>}
         {profile.data && <div className="rounded-lg bg-slate-50 p-3 text-sm"><span className="font-semibold">Using My Profile:</span> {String((profile.data.profile.contact as Record<string, unknown>).full_name ?? "")}</div>}
+        {allowance.data && <p className="mt-3 text-sm text-slate-600">AI operations remaining today: <span className="font-semibold">{allowance.data.remaining_operations}</span></p>}
         <label className="mt-4 block text-sm font-medium">Use a saved job <span className="font-normal text-slate-500">(optional)</span>
           <select className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5" value={selectedJobId} onChange={(event) => setSelectedJobId(event.target.value)}>
             <option value="">Enter a new job</option>
@@ -81,6 +88,7 @@ export default function GeneratePage() {
             <option value="classic_professional">Classic Professional</option>
             <option value="modern_technical">Modern Technical</option>
             <option value="compact_professional">Compact Professional</option>
+            <option value="executive_professional">Executive Professional</option>
           </select>
         </label>
         <p className="mt-4 rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm text-blue-800">
