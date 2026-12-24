@@ -49,6 +49,7 @@ services:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       RAG_ENABLED: ${RAG_ENABLED:-false}
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-http://host.docker.internal:9090}
       CHROMA_PERSIST_DIRECTORY: /app/data/chroma
       MCP_ENABLED: ${MCP_ENABLED:-true}
     volumes:

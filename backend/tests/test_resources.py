@@ -1,6 +1,7 @@
 from app.core.security import hash_password
-from app.models.domain import ResumeGenerationStatus
+from app.models.domain import ResumeGenerationStatus, SystemSetting
 from app.models.user import User, UserRole
+from app.services.resource_limits import reserve_ai_operation
 from app.services.resume_persistence import (
     create_resume_generation_record,
     update_resume_status,
@@ -411,6 +412,21 @@ def test_registration_policy_and_ai_allowance(client, db_session) -> None:
     )
     assert allowance.status_code == 200
     assert allowance.json()["remaining_operations"] == 3
+
+
+def test_legacy_ai_usage_lock_row_does_not_disable_operations(db_session) -> None:
+    session, _ = db_session
+    user = approved_user(db_session, "legacy-lock@example.com")
+    session.add(SystemSetting(key="ai_usage_lock", value_json={"locked": True}))
+    session.commit()
+    reservation, error = reserve_ai_operation(
+        session,
+        user_id=user.id,
+        operation_type="resume_generation",
+        correlation_id="synthetic-lock-test",
+    )
+    assert error is None
+    assert reservation is not None
 
 
 def test_admin_overview_and_activity_are_role_restricted(client, db_session) -> None:

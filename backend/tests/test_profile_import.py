@@ -183,6 +183,7 @@ def test_docx_archive_entry_limit_is_enforced() -> None:
         for index in range(501):
             archive.writestr(f"entry-{index}.txt", "x")
     from app.services.resume_import import ResumeImportError
+
     try:
         import_resume_document(output.getvalue(), "bomb.docx")
     except ResumeImportError as exc:
@@ -190,6 +191,52 @@ def test_docx_archive_entry_limit_is_enforced() -> None:
         assert "too many archive entries" in exc.message
     else:
         raise AssertionError("Archive entry limit was not enforced")
+
+
+def test_pipe_separated_employment_headers_extract_realistic_dates() -> None:
+    text = "\n".join(
+        [
+            "Synthetic Candidate",
+            "synthetic@example.com",
+            "Employment",
+            "TRUIST | Atlanta, GA | Senior AI/ML Engineer | May 2024 – Present",
+            "Responsibilities:",
+            "- Built synthetic AI services.",
+            "Achievements:",
+            "- Reduced synthetic latency.",
+            "Technologies: Python, SQL",
+            "MODERN WOODMEN OF AMERICA | Rock Island, IL | "
+            "Senior Machine Learning Engineer | Dec 2022 – Apr 2024",
+            "Responsibilities:",
+            "- Developed machine learning pipelines.",
+        ]
+    )
+    result = import_resume_document(
+        pdf_bytes_from_text(text),
+        "realistic.pdf",
+    )
+    employment = result["profile"]["employment"]
+    assert employment[0]["employer"] == "TRUIST"
+    assert employment[0]["location"] == "Atlanta, GA"
+    assert employment[0]["job_title"] == "Senior AI/ML Engineer"
+    assert employment[0]["start_date"] == "2024-05-01"
+    assert employment[0]["is_current"] is True
+    assert employment[0]["responsibilities"] == ["Built synthetic AI services."]
+    assert employment[0]["achievements"] == ["Reduced synthetic latency."]
+    assert employment[0]["technologies"] == ["Python", "SQL"]
+    assert employment[1]["start_date"] == "2022-12-01"
+    assert employment[1]["end_date"] == "2024-04-01"
+
+
+def pdf_bytes_from_text(text: str) -> bytes:
+    output = io.BytesIO()
+    pdf = canvas.Canvas(output, pagesize=letter)
+    y = 740
+    for line in text.splitlines():
+        pdf.drawString(50, y, line)
+        y -= 20
+    pdf.save()
+    return output.getvalue()
 
 
 def test_synthetic_fixtures_exist_and_extract() -> None:

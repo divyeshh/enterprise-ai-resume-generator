@@ -123,6 +123,7 @@ export default function ProfilesPage() {
     setEditing(profile); setDirty(false); setFormKey((key) => key + 1); setError(""); setMessage("");
   };
   const upload = async (file: File) => {
+    if (!window.confirm("Process this resume? Local parsing is used first. If needed, resume text may be sent to the configured Groq service for AI-assisted extraction. No profile is saved automatically.")) return;
     setError("");
     setMessage("");
     setSelectedFile(file);

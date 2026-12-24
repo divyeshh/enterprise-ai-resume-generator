@@ -1,6 +1,15 @@
 import asyncio
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    status,
+)
 from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -8,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import get_current_user
 from app.core.config import get_settings
 from app.db.session import get_db
+from app.llm.schemas import StructuredRequest
 from app.models.domain import CandidateProfile, Resume
 from app.models.user import User, UserRole
 from app.schemas.candidate import (
@@ -16,7 +26,15 @@ from app.schemas.candidate import (
     CandidateProfileUpdate,
 )
 from app.schemas.domain import CandidateProfileResponse
-from app.services.resume_import import ResumeImportError, import_resume_document
+from app.services.resource_limits import (
+    complete_ai_reservation,
+    reserve_ai_operation,
+)
+from app.services.resume_import import (
+    ResumeImportError,
+    extract_resume_text,
+    import_resume_document,
+)
 
 router = APIRouter(prefix="/profiles", tags=["Candidate Profiles"])
 
@@ -59,6 +77,7 @@ def get_master_profile(
 
 @router.post("/import")
 async def import_profile_document(
+    request: Request,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -85,7 +104,7 @@ async def import_profile_document(
     finally:
         await file.close()
     try:
-        return await asyncio.wait_for(
+        result = await asyncio.wait_for(
             asyncio.to_thread(import_resume_document, bytes(data), file.filename),
             timeout=30,
         )
@@ -96,6 +115,86 @@ async def import_profile_document(
         ) from exc
     except ResumeImportError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    profile = result["profile"]
+    insufficient = (
+        not profile.get("employment")
+        or not profile.get("projects")
+        or not profile.get("education")
+        or not profile.get("certifications")
+    )
+    provider = getattr(request.app.state, "llm_provider", None)
+    if insufficient and provider is not None:
+        try:
+            provider_available = await provider.provider_available()
+        except Exception:
+            provider_available = False
+        if provider_available:
+            reservation, limit_error = reserve_ai_operation(
+                db,
+                user_id=current_user.id,
+                operation_type="resume_import",
+                correlation_id=getattr(request.state, "correlation_id", None),
+            )
+            if reservation is None:
+                result["warnings"].append(
+                    limit_error or "AI-assisted resume extraction is unavailable."
+                )
+                result["external_processing_used"] = False
+                return result
+            try:
+                text, _ = await asyncio.wait_for(
+                    asyncio.to_thread(extract_resume_text, bytes(data), file.filename),
+                    timeout=30,
+                )
+                response = await provider.generate_structured(
+                    StructuredRequest(
+                        system_prompt=(
+                            "Extract a candidate profile from resume text. "
+                            "Use only explicit source facts. Never invent employers, "
+                            "roles, dates, skills, projects, education or "
+                            "certifications."
+                        ),
+                        user_prompt=text[:100_000],
+                        output_model=CandidateProfileData,
+                        max_output_tokens=3072,
+                        correlation_id=getattr(request.state, "correlation_id", None),
+                    )
+                )
+                extracted = response.value.model_dump(mode="json")
+                for key in (
+                    "employment",
+                    "projects",
+                    "education",
+                    "certifications",
+                    "technical_skills",
+                    "professional_summary",
+                ):
+                    if not profile.get(key) and extracted.get(key):
+                        profile[key] = extracted[key]
+                if not profile["contact"].get("full_name") and extracted["contact"].get(
+                    "full_name"
+                ):
+                    profile["contact"]["full_name"] = extracted["contact"]["full_name"]
+                if not profile["contact"].get("email") and extracted["contact"].get(
+                    "email"
+                ):
+                    profile["contact"]["email"] = extracted["contact"]["email"]
+                result["warnings"].append(
+                    "AI-assisted extraction was used. Review every field before saving."
+                )
+                result["external_processing_used"] = True
+                complete_ai_reservation(db, reservation=reservation, status="completed")
+            except Exception:
+                complete_ai_reservation(db, reservation=reservation, status="failed")
+                result["warnings"].append(
+                    "AI-assisted extraction was unavailable; deterministic "
+                    "parsing was preserved."
+                )
+                result["external_processing_used"] = False
+    else:
+        result["external_processing_used"] = False
+    return result
 
 
 def response_from_profile(profile: CandidateProfile) -> CandidateProfileResponse:

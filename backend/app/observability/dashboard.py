@@ -201,19 +201,30 @@ def _alerts(data: dict[str, Any]) -> list[MonitoringAlert]:
         try:
             timestamp = (
                 datetime.fromisoformat(active_at.replace("Z", "+00:00"))
-                if isinstance(active_at, str) else None
+                if isinstance(active_at, str)
+                else None
             )
         except ValueError:
             timestamp = None
-        result.append(MonitoringAlert(
-            name=name, state=state, severity=severity, active_at=timestamp,
-        ))
+        result.append(
+            MonitoringAlert(
+                name=name,
+                state=state,
+                severity=severity,
+                active_at=timestamp,
+            )
+        )
     return result[:50]
 
 
 class PrometheusMonitor:
-    def __init__(self, transport: httpx.AsyncBaseTransport | None = None) -> None:
+    def __init__(
+        self,
+        transport: httpx.AsyncBaseTransport | None = None,
+        base_url: str = PROMETHEUS_URL,
+    ) -> None:
         self._transport = transport
+        self._base_url = base_url
         self._cache: dict[MonitoringRange, tuple[float, PrometheusSnapshot]] = {}
         self._lock = asyncio.Lock()
 
@@ -257,7 +268,7 @@ class PrometheusMonitor:
         duration = RANGE_SECONDS[selected_range]
         semaphore = asyncio.Semaphore(8)
         async with httpx.AsyncClient(
-            base_url=PROMETHEUS_URL,
+            base_url=self._base_url,
             transport=self._transport,
             timeout=httpx.Timeout(2.0),
             trust_env=False,
@@ -268,27 +279,35 @@ class PrometheusMonitor:
                 for expression in METRIC_QUERIES.values()
             ]
             requests += [
-                self._get(client, semaphore, "/api/v1/query_range", {
-                    "query": expression,
-                    "start": str(now - duration),
-                    "end": str(now),
-                    "step": str(max(15, duration // 60)),
-                })
+                self._get(
+                    client,
+                    semaphore,
+                    "/api/v1/query_range",
+                    {
+                        "query": expression,
+                        "start": str(now - duration),
+                        "end": str(now),
+                        "step": str(max(15, duration // 60)),
+                    },
+                )
                 for expression in SERIES_QUERIES.values()
             ]
             requests.append(self._get(client, semaphore, "/api/v1/alerts"))
             try:
                 responses = await asyncio.wait_for(
-                    asyncio.gather(*requests, return_exceptions=True), timeout=8.0,
+                    asyncio.gather(*requests, return_exceptions=True),
+                    timeout=8.0,
                 )
             except TimeoutError:
                 audit_logger.warning("prometheus_timeout", status="unavailable")
                 return PrometheusSnapshot(
-                    status="unavailable", range=selected_range,
+                    status="unavailable",
+                    range=selected_range,
                     observed_at=datetime.now(UTC),
                     metrics={name: None for name in METRIC_QUERIES},
                     series={name: [] for name in SERIES_QUERIES},
-                    alerts=[], alerts_available=False,
+                    alerts=[],
+                    alerts_available=False,
                     unavailable_queries=[*METRIC_QUERIES, *SERIES_QUERIES, "alerts"],
                 )
 
@@ -320,7 +339,8 @@ class PrometheusMonitor:
 
         if unavailable:
             audit_logger.warning(
-                "prometheus_queries_failed", status="unavailable",
+                "prometheus_queries_failed",
+                status="unavailable",
                 failed_count=len(unavailable),
             )
         if not unavailable:
@@ -330,8 +350,12 @@ class PrometheusMonitor:
         else:
             status = "unavailable"
         return PrometheusSnapshot(
-            status=status, range=selected_range, observed_at=datetime.now(UTC),
-            metrics=metrics, series=series, alerts=alerts,
+            status=status,
+            range=selected_range,
+            observed_at=datetime.now(UTC),
+            metrics=metrics,
+            series=series,
+            alerts=alerts,
             alerts_available="alerts" not in unavailable,
             unavailable_queries=unavailable,
         )

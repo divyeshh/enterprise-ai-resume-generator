@@ -68,4 +68,8 @@ test("administrator dashboard shows user statistics rather than resume counts", 
   render(<QueryClientProvider client={client}><MemoryRouter><AdminDashboard /></MemoryRouter></QueryClientProvider>);
   expect(await screen.findByText("Pending approval")).toBeInTheDocument();
   expect(screen.getByText("Generated resumes")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Manage users" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Generation activity" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Audit logs" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "View monitoring" })).not.toBeInTheDocument();
 });

@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     rag_context_budget: int = 500
     rag_chunk_size: int = 220
     rag_chunk_overlap: int = 30
+    prometheus_url: str = "http://127.0.0.1:9090"
 
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":

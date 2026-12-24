@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 
 import { adminApi } from "../api/resources";
 import StatusBadge from "../components/StatusBadge";
@@ -32,12 +31,6 @@ export function AdminDashboard() {
           { label: "Active users", count: users.data.filter((user) => user.is_active).length },
         ].map((item) => <div key={item.label} className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-sm text-slate-500">{item.label}</p><p className="mt-2 text-3xl font-bold">{item.count}</p></div>)}
       </div>}
-      <div className="flex flex-wrap gap-3">
-        <Link className="rounded-lg bg-indigo-600 px-4 py-2 text-white" to="/admin">Manage users</Link>
-        <Link className="rounded-lg border border-slate-300 px-4 py-2" to="/admin/activity">Generation activity</Link>
-        <Link className="rounded-lg border border-slate-300 px-4 py-2" to="/admin/audit">Audit logs</Link>
-        <Link className="rounded-lg border border-slate-300 px-4 py-2" to="/monitoring">View monitoring</Link>
-      </div>
     </div>
   );
 }

@@ -85,6 +85,7 @@ beforeEach(() => {
 });
 
 test("uploads a resume and populates the structured review form", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
   const user = userEvent.setup();
   const { container } = renderPage(<ProfilesPage />);
   await user.click(screen.getByRole("button", { name: "Upload resume" }));

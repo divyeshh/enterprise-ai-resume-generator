@@ -62,26 +62,6 @@ def reserve_ai_operation(
     limits = get_setting(db, "ai_limits", DEFAULT_AI_LIMITS)
     now = datetime.now(UTC)
 
-    lock_setting = db.get(SystemSetting, "ai_usage_lock")
-    if lock_setting is not None:
-        locked = bool(lock_setting.value_json.get("locked", False))
-        if locked:
-            return None, "AI operations are temporarily disabled."
-
-    lock_setting = db.get(SystemSetting, "ai_usage_lock")
-    if lock_setting is None:
-        lock_setting = SystemSetting(
-            key="ai_usage_lock",
-            value_json={"locked": True},
-        )
-        db.add(lock_setting)
-        db.commit()
-    db.scalar(
-        select(SystemSetting)
-        .where(SystemSetting.key == "ai_usage_lock")
-        .with_for_update()
-    )
-
     expired = db.scalars(
         select(AIReservation).where(
             AIReservation.status == "active",

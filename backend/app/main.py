@@ -49,7 +49,9 @@ def create_app() -> FastAPI:
             provider = create_llm_provider(settings)
             app.state.llm_provider = provider
         executor = GenerationExecutor(provider, settings)
-        app.state.monitoring_service = PrometheusMonitor()
+        app.state.monitoring_service = PrometheusMonitor(
+            base_url=settings.prometheus_url
+        )
         app.state.rag_available = False
         app.state.rag_document_count = 0
         app.state.rag_chunk_count = 0

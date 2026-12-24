@@ -138,9 +138,24 @@ def _extract_pdf(data: bytes) -> str:
 
 def _heading_type(line: str) -> str | None:
     cleaned = re.sub(r"[^a-z ]", " ", line.casefold()).strip()
+    cleaned = re.sub(r"\s+", " ", cleaned)
     for section, names in HEADINGS.items():
         if cleaned in names:
             return section
+    if cleaned.startswith(("work experience", "employment history", "career history")):
+        return "employment"
+    if cleaned.startswith(
+        ("technical skills", "core skills", "tools and technologies")
+    ):
+        return "skills"
+    if cleaned.startswith(("selected projects", "project experience")):
+        return "projects"
+    if cleaned.startswith(
+        ("professional certifications", "licenses and certifications")
+    ):
+        return "certifications"
+    if cleaned.startswith(("education and training", "academic background")):
+        return "education"
     return None
 
 
@@ -206,8 +221,16 @@ def _extract_employment(lines: list[str]) -> tuple[list[dict[str, Any]], list[st
         if "|" not in line:
             index += 1
             continue
-        left, right = [part.strip() for part in line.split("|", 1)]
-        date_line = ""
+        parts = [part.strip() for part in line.split("|")]
+        if len(parts) >= 4:
+            left = parts[2]
+            right = parts[0]
+            location = parts[1]
+            date_line = " – ".join(parts[3:])
+        else:
+            left, right = [part.strip() for part in line.split("|", 1)]
+            location = None
+            date_line = ""
         responsibilities: list[str] = []
         achievements: list[str] = []
         technologies: list[str] = []
@@ -245,6 +268,7 @@ def _extract_employment(lines: list[str]) -> tuple[list[dict[str, Any]], list[st
                     if item.strip()
                 ]
             cursor += 1
+        date_line = date_line.replace("–", "-").replace("—", "-").replace("−", "-")
         start = _month_date(date_line)
         is_current = bool(re.search(r"\bpresent\b", date_line, re.I))
         month_values = re.findall(
@@ -278,7 +302,7 @@ def _extract_employment(lines: list[str]) -> tuple[list[dict[str, Any]], list[st
                 {
                     "employer": right,
                     "job_title": left,
-                    "location": None,
+                    "location": location,
                     "start_date": start,
                     "end_date": None if is_current else end,
                     "is_current": is_current,
@@ -378,24 +402,25 @@ def _extract_certifications(lines: list[str]) -> list[dict[str, Any]]:
     return entries
 
 
-def import_resume_document(data: bytes, filename: str | None) -> dict[str, Any]:
+def extract_resume_text(data: bytes, filename: str | None) -> tuple[str, str]:
     safe_name = _safe_filename(filename)
-    if len(data) > MAX_UPLOAD_BYTES:
-        raise ResumeImportError(413, "Resume exceeds the 5 MB upload limit")
     lower = safe_name.casefold()
     if lower.endswith(".pdf"):
-        text = _extract_pdf(data)
-        source_format = "pdf"
-    elif lower.endswith(".docx"):
+        return _extract_pdf(data), "pdf"
+    if lower.endswith(".docx"):
         if not data.startswith(b"PK"):
             raise ResumeImportError(400, "Invalid DOCX file signature")
-        text = _extract_docx(data)
-        source_format = "docx"
-    else:
-        raise ResumeImportError(
-            415,
-            "Unsupported file type. Upload a PDF or DOCX resume.",
-        )
+        return _extract_docx(data), "docx"
+    raise ResumeImportError(
+        415,
+        "Unsupported file type. Upload a PDF or DOCX resume.",
+    )
+
+
+def import_resume_document(data: bytes, filename: str | None) -> dict[str, Any]:
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise ResumeImportError(413, "Resume exceeds the 5 MB upload limit")
+    text, source_format = extract_resume_text(data, filename)
 
     sections = _split_sections(text)
     email_match = re.search(
