@@ -274,7 +274,7 @@ def reingest_knowledge(
         collection_name=settings.chroma_collection_name,
         embedding_provider=provider,
     )
-    root = Path(__file__).resolve().parents[3] / "knowledge_base"
+    root = Path(__file__).resolve().parents[4] / "knowledge_base"
     summary = ingest_knowledge(root, store)
     record_audit(
         db,

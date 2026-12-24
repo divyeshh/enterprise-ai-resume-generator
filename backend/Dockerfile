@@ -6,9 +6,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends gcc && \
-    rm -rf /var/lib/apt/lists/*
-
 COPY backend/pyproject.toml /app/backend/pyproject.toml
 COPY backend/app /app/backend/app
 COPY backend/alembic.ini /app/backend/alembic.ini
@@ -20,6 +17,7 @@ COPY examples /app/examples
 
 WORKDIR /app/backend
 RUN python -m pip install --upgrade pip setuptools wheel && \
+    python -m pip install --index-url https://download.pytorch.org/whl/cpu torch && \
     python -m pip install -e .
 
 RUN useradd --create-home --uid 10001 appuser && \
