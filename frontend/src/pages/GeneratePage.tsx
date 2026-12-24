@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 
 import { profilesApi, jobsApi, resumesApi } from "../api/resources";
 import { aiAllowance } from "../api/auth";
+import { ApiError } from "../api/client";
 import ErrorMessage from "../components/ErrorMessage";
 
 export default function GeneratePage() {
@@ -47,7 +48,15 @@ export default function GeneratePage() {
       void allowance.refetch();
       navigate(`/resumes/${result.generation_id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Generation could not be started");
+      if (err instanceof ApiError) {
+        if (Array.isArray(err.detail)) {
+          setError(err.detail.map((item) => typeof item === "object" && item && "msg" in item ? String(item.msg) : "Invalid value").join("; "));
+        } else {
+          setError(typeof err.detail === "string" ? err.detail : "Generation could not be started");
+        }
+      } else {
+        setError(err instanceof Error ? err.message : "Generation could not be started");
+      }
     }
   };
 

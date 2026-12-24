@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { jobsApi } from "../api/resources";
+import { ApiError } from "../api/client";
 import EmptyState from "../components/EmptyState";
 import ErrorMessage from "../components/ErrorMessage";
 import type { Job } from "../types";
@@ -17,6 +18,25 @@ const initialJob = {
 };
 
 type JobForm = typeof initialJob;
+
+function apiErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (Array.isArray(error.detail)) {
+      return error.detail
+        .filter((item): item is { loc?: unknown[]; msg?: unknown } =>
+          !!item && typeof item === "object",
+        )
+        .map((item) => {
+          const loc = Array.isArray(item.loc) ? item.loc.map(String).filter((entry) => entry !== "body").join(".") : "";
+          const msg = typeof item.msg === "string" ? item.msg : "Invalid value";
+          return loc ? `${loc}: ${msg}` : msg;
+        })
+        .join("; ");
+    }
+    if (typeof error.detail === "string") return error.detail;
+  }
+  return error instanceof Error ? error.message : "Could not save job";
+}
 
 export default function JobsPage() {
   const [form, setForm] = useState<JobForm>(initialJob);
@@ -101,7 +121,7 @@ export default function JobsPage() {
         setForm(createDraft.current);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save job");
+      setError(apiErrorMessage(err));
     }
   };
 
@@ -118,7 +138,18 @@ export default function JobsPage() {
               </div>
               <div className="flex gap-2">
                 <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" onClick={() => edit(job)} aria-label={`Edit ${job.title}`}>Edit</button>
-                <button className="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700" onClick={() => jobsApi.delete(job.id).then(() => queryClient.invalidateQueries({ queryKey: ["jobs"] }))}>
+                <button className="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700" onClick={async () => {
+                  if (!window.confirm(`Delete "${job.title}"?`)) return;
+                  setError("");
+                  setMessage("");
+                  try {
+                    await jobsApi.delete(job.id);
+                    await queryClient.invalidateQueries({ queryKey: ["jobs"] });
+                    setMessage("Job deleted successfully.");
+                  } catch (err) {
+                    setError(apiErrorMessage(err));
+                  }
+                }}>
                   Delete
                 </button>
               </div>

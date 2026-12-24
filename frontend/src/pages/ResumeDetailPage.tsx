@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 
@@ -46,6 +46,7 @@ function downloadBlob(blob: Blob, filename: string) {
 
 export default function ResumeDetailPage() {
   const { resumeId = "" } = useParams();
+  const navigate = useNavigate();
   const [acknowledgeReview, setAcknowledgeReview] = useState(false);
   const [downloadError, setDownloadError] = useState("");
   const [editing, setEditing] = useState(false);
@@ -60,7 +61,6 @@ export default function ResumeDetailPage() {
       evidence_references: unknown[];
     }[];
   } | null>(null);
-  const [compareVersionId, setCompareVersionId] = useState("");
   const [improvementLoading, setImprovementLoading] = useState(false);
   const queryClient = useQueryClient();
   const resume = useQuery({
@@ -71,10 +71,6 @@ export default function ResumeDetailPage() {
       return status === "pending" || status === "running" ? 4000 : false;
     },
   });
-  const versions = useQuery({
-    queryKey: ["resume-versions", resumeId],
-    queryFn: () => resumesApi.versions(resumeId),
-  });
   const editMutation = useMutation({
     mutationFn: () =>
       resumesApi.edit(resumeId, draftDocument, templateId),
@@ -82,13 +78,6 @@ export default function ResumeDetailPage() {
       queryClient.invalidateQueries({ queryKey: ["resume", resumeId] });
       queryClient.invalidateQueries({ queryKey: ["resume-versions", resumeId] });
       setEditing(false);
-    },
-  });
-  const validateMutation = useMutation({
-    mutationFn: () => resumesApi.validate(resumeId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["resume", resumeId] });
-      queryClient.invalidateQueries({ queryKey: ["resume-versions", resumeId] });
     },
   });
 
@@ -194,12 +183,15 @@ export default function ResumeDetailPage() {
           }} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold">
             {improvementLoading ? "Preparing improvements…" : "Improve Resume"}
           </button>
-          <button
-            onClick={() => validateMutation.mutate()}
-            disabled={validateMutation.isPending}
-            className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold"
-          >
-            {validateMutation.isPending ? "Validating…" : "Validate Resume"}
+          <button onClick={async () => {
+            try {
+              const copy = await resumesApi.saveCopy(resumeId);
+              navigate(`/resumes/${copy.id}`);
+            } catch (error) {
+              setDownloadError(error instanceof Error ? error.message : "Could not save a copy.");
+            }
+          }} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold">
+            Save a Copy
           </button>
           <button disabled={!canDownload} onClick={() => download("pdf")} className="focus-ring inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
             <Download size={16} /> Download PDF
@@ -219,6 +211,10 @@ export default function ResumeDetailPage() {
               <div key={item.section} className="rounded-lg border border-slate-100 p-3">
                 <p className="font-medium capitalize">{item.section.replaceAll("_", " ")}</p>
                 <p className="mt-1 text-sm text-slate-600">{item.rationale}</p>
+                <div className="mt-2 grid gap-2 md:grid-cols-2">
+                  <div className="rounded bg-slate-50 p-2 text-xs"><p className="font-semibold">Current</p><p className="mt-1">{JSON.stringify(item.section === "professional_summary" ? document?.professional_summary : item.section === "technical_skills" ? document?.technical_skills : item.section === "experience" ? document?.employment : item.section === "projects" ? document?.projects : document, null, 2)}</p></div>
+                  <div className="rounded bg-indigo-50 p-2 text-xs"><p className="font-semibold">Proposed</p><p className="mt-1">{JSON.stringify(item.proposed_content, null, 2)}</p></div>
+                </div>
               </div>
             ))}
           </div>
@@ -365,50 +361,9 @@ export default function ResumeDetailPage() {
           )}
           <div className="mt-4 flex gap-3">
             <button className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white" onClick={() => editMutation.mutate()} disabled={editMutation.isPending}>
-              {editMutation.isPending ? "Saving…" : "Save New Version"}
+              {editMutation.isPending ? "Saving…" : "Save"}
             </button>
             <button className="rounded-lg border border-slate-300 px-4 py-2 text-sm" onClick={() => setEditing(false)}>Cancel</button>
-          </div>
-        </div>
-      )}
-
-      {versions.data && versions.data.length > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="font-semibold">Version History</h2>
-          <label className="mt-3 block text-sm">
-            Compare with
-            <select className="ml-2 rounded-lg border border-slate-300 p-2" value={compareVersionId} onChange={(event) => setCompareVersionId(event.target.value)}>
-              <option value="">Select a saved version</option>
-              {versions.data.map((version) => (
-                <option key={version.id} value={version.id}>
-                  {version.change_type.replaceAll("_", " ")} · {new Date(version.created_at).toLocaleString()}
-                </option>
-              ))}
-            </select>
-          </label>
-          {compareVersionId && (() => {
-            const compared = versions.data.find((version) => version.id === compareVersionId);
-            if (!compared) return null;
-            const before = typeof compared.resume_json.professional_summary === "string" ? compared.resume_json.professional_summary : "";
-            const after = typeof document?.professional_summary === "string" ? document.professional_summary : "";
-            return (
-              <div className="mt-3 grid gap-3 md:grid-cols-2">
-                <div className="rounded-lg bg-slate-50 p-3 text-sm"><p className="font-semibold">Compared version summary</p><p className="mt-2">{before || "No summary"}</p></div>
-                <div className="rounded-lg bg-indigo-50 p-3 text-sm"><p className="font-semibold">Current summary</p><p className="mt-2">{after || "No summary"}</p></div>
-              </div>
-            );
-          })()}
-          <div className="mt-3 space-y-2">
-            {versions.data.slice(0, 10).map((version) => (
-              <div key={version.id} className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 text-sm">
-                <span>{version.change_type.replaceAll("_", " ")} · {new Date(version.created_at).toLocaleString()}</span>
-                <button className="rounded-lg border border-slate-300 px-3 py-1.5" onClick={async () => {
-                  await resumesApi.restoreVersion(resumeId, version.id);
-                  queryClient.invalidateQueries({ queryKey: ["resume", resumeId] });
-                  queryClient.invalidateQueries({ queryKey: ["resume-versions", resumeId] });
-                }}>Restore</button>
-              </div>
-            ))}
           </div>
         </div>
       )}

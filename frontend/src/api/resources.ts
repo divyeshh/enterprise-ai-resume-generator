@@ -75,6 +75,11 @@ export const resumesApi = {
       `/api/v1/resumes/${id}/versions/${versionId}/restore`,
       { method: "POST" },
     ),
+  saveCopy: (id: string) =>
+    apiRequest<Resume>(
+      `/api/v1/resumes/${id}/save-copy`,
+      { method: "POST" },
+    ),
   validate: (id: string) =>
     apiRequest<Resume>(`/api/v1/resumes/${id}/validate`, {
       method: "POST",

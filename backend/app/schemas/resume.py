@@ -156,6 +156,8 @@ class TargetedImprovementOutput(BaseModel):
     technical_skills: list[str] = Field(default_factory=list, max_length=100)
     experience_guidance: str | None = Field(default=None, max_length=2000)
     project_guidance: str | None = Field(default=None, max_length=2000)
+    experience_bullets: list[str] = Field(default_factory=list, max_length=50)
+    project_descriptions: list[str] = Field(default_factory=list, max_length=50)
 
 
 class ResumeStatus(BaseModel):

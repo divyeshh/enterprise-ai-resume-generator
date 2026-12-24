@@ -181,6 +181,15 @@ async def import_profile_document(
                     "email"
                 ):
                     profile["contact"]["email"] = extracted["contact"]["email"]
+                extracted_preferences = extracted.get("career_preferences") or {}
+                current_preferences = profile.get("career_preferences") or {}
+                if not current_preferences.get("target_role"):
+                    current_preferences["target_role"] = (
+                        extracted_preferences.get("target_role")
+                        or result.get("target_role")
+                        or "Target Role"
+                    )
+                profile["career_preferences"] = current_preferences
                 result["warnings"].append(
                     "AI-assisted extraction was used. Review every field before saving."
                 )
@@ -195,8 +204,8 @@ async def import_profile_document(
                 )
                 complete_ai_reservation(db, reservation=reservation, status="failed")
                 result["warnings"].append(
-                    "AI-assisted extraction was unavailable; deterministic "
-                    "parsing was preserved."
+                    "AI-assisted extraction failed; deterministic parsing was "
+                    "preserved."
                 )
                 result["external_processing_used"] = False
     else:
@@ -327,7 +336,7 @@ def update_profile(
         except ValidationError as exc:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Invalid profile data",
+                detail=exc.errors(include_url=False),
             ) from exc
     db.commit()
     db.refresh(profile)

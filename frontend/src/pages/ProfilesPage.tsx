@@ -35,13 +35,23 @@ function profileApiError(error: unknown): { message: string; field: string | nul
       field: null,
     };
   }
-  const issue = error.detail.find(
-    (item) => item && typeof item === "object" && "loc" in item,
-  ) as { loc?: unknown[]; msg?: unknown } | undefined;
-  const loc = Array.isArray(issue?.loc) ? issue.loc.map(String) : [];
-  const field = loc.filter((item) => item !== "body").at(-1) ?? null;
-  const message = typeof issue?.msg === "string" ? issue.msg : "Invalid profile data";
-  return { message: field ? `${field}: ${message}` : message, field };
+  const issues = error.detail
+    .filter((item): item is { loc?: unknown[]; msg?: unknown } =>
+      !!item && typeof item === "object",
+    )
+    .map((item) => {
+      const loc = Array.isArray(item.loc) ? item.loc.map(String) : [];
+      const field = loc.filter((entry) => entry !== "body").join(".");
+      const message = typeof item.msg === "string" ? item.msg : "Invalid value";
+      return { field, message };
+    });
+  const issue = issues[0];
+  return {
+    message: issue
+      ? issues.map((entry) => entry.field ? `${entry.field}: ${entry.message}` : entry.message).join("; ")
+      : "Invalid profile data",
+    field: issue?.field ?? null,
+  };
 }
 
 export default function ProfilesPage() {

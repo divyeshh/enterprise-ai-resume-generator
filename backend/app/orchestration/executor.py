@@ -229,7 +229,15 @@ class GenerationExecutor:
                 resume.resume_json = result.get("resume_document")
                 resume.ats_evaluation = result.get("ats_analysis")
                 resume.review_results = result.get("review_result")
-                resume.execution_metadata = result.get("execution_metadata", {})
+                existing_metadata = (
+                    resume.execution_metadata
+                    if isinstance(resume.execution_metadata, dict)
+                    else {}
+                )
+                resume.execution_metadata = {
+                    **existing_metadata,
+                    **result.get("execution_metadata", {}),
+                }
                 resume.execution_metadata["duration_seconds"] = round(
                     time.monotonic() - started,
                     3,

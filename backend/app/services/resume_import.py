@@ -460,10 +460,22 @@ def import_resume_document(data: bytes, filename: str | None) -> dict[str, Any]:
         "links": [],
     }
     unclassified = sections.get("unclassified", [])
+    title_candidates: list[str] = []
     if unclassified:
         first = unclassified[0]
         if 2 <= len(first) <= 200 and "|" not in first:
             contact["full_name"] = first
+        for line in unclassified[:12]:
+            cleaned = re.sub(
+                r"^(title|headline|role)\s*:\s*", "", line, flags=re.I
+            ).strip()
+            if (
+                2 <= len(cleaned) <= 200
+                and "|" not in cleaned
+                and not re.search(r"@|https?://|\b\d{3}\b", cleaned)
+                and cleaned != contact["full_name"]
+            ):
+                title_candidates.append(cleaned)
     for url in re.findall(r"https?://[^\s]+", text):
         label = "LinkedIn" if "linkedin" in url.casefold() else "Portfolio"
         contact["links"].append({"label": label, "url": url.rstrip(".,;)")})
@@ -484,12 +496,8 @@ def import_resume_document(data: bytes, filename: str | None) -> dict[str, Any]:
     summary_lines = sections.get("summary", [])
     summary = " ".join(summary_lines[:8]).strip() or None
     target_role = ""
-    if len(unclassified) > 1:
-        candidate_headline = unclassified[1]
-        if len(candidate_headline) <= 200 and not re.search(
-            r"@|https?://|\b\d{3}\b", candidate_headline
-        ):
-            target_role = candidate_headline
+    if title_candidates:
+        target_role = title_candidates[0]
 
     profile = {
         "contact": contact,

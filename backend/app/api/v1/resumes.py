@@ -38,13 +38,24 @@ from app.schemas.resume import (
     ResumeDocument,
     TargetedImprovementOutput,
 )
-from app.services.ats_consistency import validate_ats_analysis
+from app.services.ats_consistency import (
+    build_deterministic_ats,
+    validate_ats_analysis,
+)
 from app.services.resource_limits import (
     complete_ai_reservation,
     reserve_ai_operation,
 )
 
 router = APIRouter(prefix="/resumes", tags=["Resumes"])
+
+
+def reassess_resume_ats(resume: Resume) -> None:
+    if not isinstance(resume.profile_snapshot, dict):
+        return
+    job = resume.job_snapshot if isinstance(resume.job_snapshot, dict) else {}
+    raw = build_deterministic_ats(resume.profile_snapshot, job)
+    resume.ats_evaluation = raw.model_dump(mode="json")
 
 
 def record_resume_audit(
@@ -282,6 +293,50 @@ def list_resumes(
     return [response_from_resume(resume) for resume in resumes]
 
 
+@router.post("/{resume_id}/save-copy", response_model=ResumeResponse)
+def save_resume_copy(
+    resume_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> ResumeResponse:
+    source = db.scalar(
+        select(Resume).where(
+            Resume.id == resume_id,
+            Resume.user_id == current_user.id,
+        )
+    )
+    if source is None:
+        raise HTTPException(status_code=404, detail="Resume not found")
+    copy = Resume(
+        user_id=current_user.id,
+        candidate_profile_id=source.candidate_profile_id,
+        job_description_id=source.job_description_id,
+        title=f"{source.title} (Copy)",
+        template_id=source.template_id,
+        generation_status=source.generation_status,
+        current_stage=source.current_stage,
+        resume_json=source.resume_json,
+        ats_evaluation=source.ats_evaluation,
+        review_results=source.review_results,
+        profile_snapshot=source.profile_snapshot,
+        job_snapshot=source.job_snapshot,
+    )
+    db.add(copy)
+    db.commit()
+    db.refresh(copy)
+    record_resume_audit(
+        db,
+        actor_id=current_user.id,
+        resume_id=copy.id,
+        event_type="resume_copy_saved",
+        outcome="success",
+        correlation_id=None,
+        metadata={"source_resume_id": source.id},
+    )
+    db.commit()
+    return response_from_resume(copy)
+
+
 @router.get("/{resume_id}", response_model=ResumeResponse)
 def get_resume(
     resume_id: str,
@@ -404,27 +459,46 @@ async def create_improvement_proposal(
             }
         )
     if "experience" in payload.sections:
+        source_bullets = {
+            str(item).strip().casefold()
+            for entry in document.employment
+            for item in [*entry.responsibilities, *entry.achievements]
+        }
+        improved_bullets = [
+            str(item).strip()
+            for item in (ai_output.experience_bullets if ai_output else [])
+            if str(item).strip().casefold() in source_bullets
+        ]
+        employment = [entry.model_dump(mode="json") for entry in document.employment]
+        if improved_bullets and employment:
+            first = employment[0]
+            first["achievements"] = improved_bullets[:10]
         improvements.append(
             {
                 "section": "experience",
-                "proposed_content": {
-                    "employment": [
-                        entry.model_dump(mode="json") for entry in document.employment
-                    ]
-                },
-                "rationale": "Keep verified employment facts unchanged.",
+                "proposed_content": {"employment": employment},
+                "rationale": "Prioritize only verified employment achievements.",
                 "evidence_references": [],
             }
         )
     if "projects" in payload.sections:
+        source_project_text = {
+            str(item).strip().casefold()
+            for entry in document.projects
+            for item in [entry.description, *entry.responsibilities, *entry.results]
+        }
+        improved_projects = [
+            str(item).strip()
+            for item in (ai_output.project_descriptions if ai_output else [])
+            if str(item).strip().casefold() in source_project_text
+        ]
+        projects = [entry.model_dump(mode="json") for entry in document.projects]
+        if improved_projects and projects:
+            projects[0]["description"] = improved_projects[0]
         improvements.append(
             {
                 "section": "projects",
-                "proposed_content": {
-                    "projects": [
-                        entry.model_dump(mode="json") for entry in document.projects
-                    ]
-                },
+                "proposed_content": {"projects": projects},
                 "rationale": "Keep project descriptions evidence-grounded.",
                 "evidence_references": [],
             }
@@ -617,6 +691,8 @@ def apply_improvement_proposal(
         "remaining_limitations": remaining_limitations,
     }
     db.commit()
+    reassess_resume_ats(resume)
+    validate_edited_resume(resume_id, db, current_user)
     record_resume_audit(
         db,
         actor_id=current_user.id,
@@ -658,11 +734,14 @@ def validate_edited_resume(
         )
     )
     if profile is None:
-        raise HTTPException(
-            status_code=409,
-            detail="Current master profile unavailable",
-        )
-    profile = profile.profile_json
+        profile = resume.profile_snapshot
+        if not isinstance(profile, dict) or not profile:
+            raise HTTPException(
+                status_code=409,
+                detail="Current master profile unavailable",
+            )
+    else:
+        profile = profile.profile_json
     document = ResumeDocument.model_validate(resume.resume_json)
     issues: list[FactualIssue] = []
     profile_contact = profile.get("contact", {})
@@ -699,10 +778,22 @@ def validate_edited_resume(
                 message="Contact information differs from the master profile.",
             )
         )
+    technical_skills = profile.get("technical_skills", {})
+    if isinstance(technical_skills, dict):
+        skill_groups = technical_skills.values()
+    elif isinstance(technical_skills, list):
+        skill_groups = (
+            category.get("skills", [])
+            if isinstance(category, dict)
+            else []
+            for category in technical_skills
+        )
+    else:
+        skill_groups = []
     profile_skills = {
         str(skill).strip().casefold()
-        for skills in profile.get("technical_skills", {}).values()
-        for skill in skills
+        for skills in skill_groups
+        for skill in (skills if isinstance(skills, list) else [])
     }
     resume_skills = {
         str(skill).strip().casefold()
@@ -1089,6 +1180,8 @@ def edit_resume_content(
         "remaining_limitations": remaining_limitations,
     }
     db.commit()
+    reassess_resume_ats(resume)
+    validate_edited_resume(resume_id, db, current_user)
     record_resume_audit(
         db,
         actor_id=current_user.id,
