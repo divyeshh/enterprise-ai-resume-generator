@@ -139,6 +139,16 @@ def _extract_pdf(data: bytes) -> str:
 def _heading_type(line: str) -> str | None:
     cleaned = re.sub(r"[^a-z ]", " ", line.casefold()).strip()
     cleaned = re.sub(r"\s+", " ", cleaned)
+    education_markers = (
+        "education",
+        "education and training",
+        "academic background",
+        "academic qualifications",
+    )
+    if cleaned in education_markers:
+        return "education"
+    if cleaned.startswith("education"):
+        return "education"
     for section, names in HEADINGS.items():
         if cleaned in names:
             return section
@@ -368,6 +378,12 @@ def _extract_education(lines: list[str]) -> list[dict[str, Any]]:
         if "|" not in line:
             continue
         institution, remainder = [part.strip() for part in line.split("|", 1)]
+        if not re.search(
+            r"\b(university|college|institute|school|academy)\b",
+            institution,
+            re.I,
+        ):
+            continue
         year_match = re.search(r"\b(20\d{2}|19\d{2})\b", remainder)
         degree = remainder.split(",", 1)[0].strip()
         entries.append(

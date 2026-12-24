@@ -70,6 +70,8 @@ def reserve_ai_operation(
     ).all()
     for reservation in expired:
         reservation.status = "expired"
+    if expired:
+        db.commit()
 
     if remaining_allowance(db, user_id) <= 0:
         db.commit()

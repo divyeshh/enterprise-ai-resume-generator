@@ -254,3 +254,7 @@ def test_synthetic_fixtures_exist_and_extract() -> None:
     assert pdf_result["profile"]["professional_summary"]
     assert docx_result["profile"]["education"]
     assert docx_result["profile"]["certifications"]
+    assert all(
+        "Python" not in str(entry.get("institution", ""))
+        for entry in pdf_result["profile"]["education"]
+    )

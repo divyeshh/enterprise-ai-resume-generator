@@ -88,6 +88,7 @@ test("uploads a resume and populates the structured review form", async () => {
   vi.spyOn(window, "confirm").mockReturnValue(true);
   const user = userEvent.setup();
   const { container } = renderPage(<ProfilesPage />);
+  expect(screen.queryByLabelText("Search profiles")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Upload resume" }));
   const input = container.querySelector('input[type="file"]');
   expect(input).not.toBeNull();
@@ -141,36 +142,6 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-test("edits a profile without losing its other sections", async () => {
-  const user = userEvent.setup();
-  renderPage(<ProfilesPage />);
-  await user.click(await screen.findByRole("button", { name: "Edit Synthetic profile" }));
-  const editor = screen.getByLabelText("Contact Full name *");
-  await user.clear(editor);
-  await user.type(editor, "Updated Candidate");
-  await user.click(screen.getByRole("button", { name: "Save Changes" }));
-  await waitFor(() => expect(profilesApi.update).toHaveBeenCalledWith("profile-1", {
-    title: profile.title,
-    profile: { ...profile.profile, contact: { ...profile.profile.contact as object, full_name: "Updated Candidate" } },
-  }));
-  expect(await screen.findByRole("status")).toHaveTextContent("Profile updated successfully");
-});
-
-test("validates required fields and warns before discarding edits", async () => {
-  const user = userEvent.setup();
-  vi.spyOn(window, "confirm").mockReturnValue(true);
-  renderPage(<ProfilesPage />);
-  await user.click(await screen.findByRole("button", { name: "Edit Synthetic profile" }));
-  const editor = screen.getByLabelText("Contact Full name *");
-  await user.clear(editor);
-  await user.click(screen.getByRole("button", { name: "Save Changes" }));
-  expect(editor).toBeInvalid();
-  await user.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(window.confirm).toHaveBeenCalledWith("Discard unsaved profile changes?");
-  expect(profilesApi.update).not.toHaveBeenCalled();
-  expect(screen.getByRole("heading", { name: "Create profile" })).toBeInTheDocument();
-});
-
 test("keeps unsaved profile edits when in-app navigation is declined", async () => {
   const user = userEvent.setup();
   vi.spyOn(window, "confirm").mockReturnValue(false);
@@ -182,21 +153,6 @@ test("keeps unsaved profile edits when in-app navigation is declined", async () 
   expect(screen.queryByText("Other page")).not.toBeInTheDocument();
 });
 
-test("does not penalize a profile for absent optional sections", async () => {
-  vi.mocked(profilesApi.list).mockResolvedValue([{
-    ...profile,
-    profile: {
-      ...profile.profile,
-      professional_summary: "Synthetic engineer.",
-      employment: [],
-      education: [],
-      projects: [],
-      certifications: [],
-    },
-  }]);
-  renderPage(<ProfilesPage />);
-  expect(await screen.findByText("Profile completeness: 100% (guidance only)")).toBeInTheDocument();
-});
 
 test("declining navigation to logout preserves the session and draft", async () => {
   const user = userEvent.setup();

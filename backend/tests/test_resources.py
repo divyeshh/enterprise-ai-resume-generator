@@ -1,7 +1,10 @@
 from app.core.security import hash_password
 from app.models.domain import ResumeGenerationStatus, SystemSetting
 from app.models.user import User, UserRole
-from app.services.resource_limits import reserve_ai_operation
+from app.services.resource_limits import (
+    complete_ai_reservation,
+    reserve_ai_operation,
+)
 from app.services.resume_persistence import (
     create_resume_generation_record,
     update_resume_status,
@@ -427,6 +430,19 @@ def test_legacy_ai_usage_lock_row_does_not_disable_operations(db_session) -> Non
     )
     assert error is None
     assert reservation is not None
+    complete_ai_reservation(
+        session,
+        reservation=reservation,
+        status="completed",
+    )
+    next_reservation, next_error = reserve_ai_operation(
+        session,
+        user_id=user.id,
+        operation_type="resume_improvement",
+        correlation_id="synthetic-completed-improvement",
+    )
+    assert next_error is None
+    assert next_reservation is not None
 
 
 def test_admin_overview_and_activity_are_role_restricted(client, db_session) -> None:

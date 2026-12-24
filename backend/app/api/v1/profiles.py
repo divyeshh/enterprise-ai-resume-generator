@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.audit import audit_logger
 from app.core.auth import get_current_user
 from app.core.config import get_settings
 from app.db.session import get_db
@@ -185,7 +186,13 @@ async def import_profile_document(
                 )
                 result["external_processing_used"] = True
                 complete_ai_reservation(db, reservation=reservation, status="completed")
-            except Exception:
+            except Exception as exc:
+                audit_logger.warning(
+                    "resume_import_ai_extraction_failed",
+                    error_type=exc.__class__.__name__,
+                    correlation_id=getattr(request.state, "correlation_id", None),
+                    status="fallback",
+                )
                 complete_ai_reservation(db, reservation=reservation, status="failed")
                 result["warnings"].append(
                     "AI-assisted extraction was unavailable; deterministic "

@@ -440,21 +440,30 @@ async def create_improvement_proposal(
         )
 
     proposal_id = str(uuid.uuid4())
-    db.add(
-        ImprovementProposal(
-            id=proposal_id,
-            resume_id=resume.id,
-            user_id=current_user.id,
-            source_resume_json=resume.resume_json,
-            proposals_json=improvements,
-            status="pending",
+    try:
+        db.add(
+            ImprovementProposal(
+                id=proposal_id,
+                resume_id=resume.id,
+                user_id=current_user.id,
+                source_resume_json=resume.resume_json,
+                proposals_json=improvements,
+                status="pending",
+            )
         )
-    )
-    complete_ai_reservation(
-        db,
-        reservation=reservation,
-        status="completed",
-    )
+        db.commit()
+        complete_ai_reservation(
+            db,
+            reservation=reservation,
+            status="completed",
+        )
+    except Exception:
+        complete_ai_reservation(
+            db,
+            reservation=reservation,
+            status="failed",
+        )
+        raise
     record_resume_audit(
         db,
         actor_id=current_user.id,

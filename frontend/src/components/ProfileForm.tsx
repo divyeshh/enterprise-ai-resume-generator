@@ -118,9 +118,17 @@ export default function ProfileForm({ initial, editing, pending, onSave, onCance
 
   return <form className="space-y-6 rounded-xl border border-slate-200 bg-white p-5" onSubmit={async (event) => {
     event.preventDefault();
+    const form = event.currentTarget;
     setError("");
     if (draft.title.trim().length < 2 || text(contact.full_name).trim().length < 2 || !text(preferences.target_role).trim()) {
-      setError("Enter a profile name, full name, and target role."); return;
+      setError("Enter a profile name, full name, and target role.");
+      window.setTimeout(() => {
+        const first = Array.from(
+          form.querySelectorAll<HTMLInputElement>("input, textarea"),
+        ).find((element) => element.required && !element.value.trim());
+        first?.focus();
+      }, 0);
+      return;
     }
     await onSave(draft);
   }}>
