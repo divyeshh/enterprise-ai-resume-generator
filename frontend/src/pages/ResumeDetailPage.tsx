@@ -29,6 +29,15 @@ function text(value: unknown): string {
       : "";
 }
 
+function monthYear(value: unknown): string {
+  const raw = text(value);
+  const match = /^(\d{4})-(\d{2})(?:-\d{2})?$/.exec(raw);
+  if (!match) return raw;
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const index = Number(match[2]) - 1;
+  return index >= 0 && index < 12 ? `${months[index]} ${match[1]}` : raw;
+}
+
 function BulletList({ items }: { items: string[] }) {
   return items.length > 0 ? <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{items.map((item, index) => <li key={index}>{item}</li>)}</ul> : null;
 }
@@ -395,7 +404,7 @@ export default function ResumeDetailPage() {
               <h3 className="border-b pb-2 text-sm font-bold uppercase tracking-wide">Experience</h3>
               {records(document.employment).map((employment, index) => <div key={index} className="mt-3">
                 <p className="font-semibold">{[text(employment.job_title), text(employment.employer)].filter(Boolean).join(" — ")}</p>
-                <p className="text-sm text-slate-500">{[text(employment.location), [text(employment.start_date), employment.is_current ? "Present" : text(employment.end_date)].filter(Boolean).join(" – ")].filter(Boolean).join(" · ")}</p>
+                <p className="text-sm text-slate-500">{[text(employment.location), [monthYear(employment.start_date), employment.is_current ? "Present" : monthYear(employment.end_date)].filter(Boolean).join(" – ")].filter(Boolean).join(" · ")}</p>
                 <BulletList items={[...strings(employment.responsibilities), ...strings(employment.achievements)]} />
                 {strings(employment.technologies).length > 0 && <p className="mt-2 text-sm">Technologies: {strings(employment.technologies).join(", ")}</p>}
               </div>)}
@@ -416,7 +425,7 @@ export default function ResumeDetailPage() {
             <h3 className="border-b pb-2 text-sm font-bold uppercase tracking-wide">Education</h3>
             {records(document.education).map((item, index) => <div key={index} className="mt-3 text-sm">
               <p className="font-semibold">{[text(item.degree), text(item.field_of_study)].filter(Boolean).join(" — ")}</p>
-              <p>{text(item.institution)} {[text(item.start_date), text(item.end_date)].filter(Boolean).join(" – ")}</p>
+              <p>{text(item.institution)} {[monthYear(item.start_date), monthYear(item.end_date)].filter(Boolean).join(" – ")}</p>
               {text(item.description) && <p>{text(item.description)}</p>}
             </div>)}
           </section>}

@@ -809,6 +809,18 @@ def validate_edited_resume(
                 message="Unsupported skills: " + ", ".join(unsupported[:20]),
             )
         )
+    profile_summary = profile.get("professional_summary")
+    if profile_summary is not None and document.professional_summary != profile_summary:
+        issues.append(
+            FactualIssue(
+                severity="blocking",
+                code="unsupported_professional_summary",
+                message=(
+                    "The resume professional summary differs "
+                    "from the master profile."
+                ),
+            )
+        )
     source_certs = {
         (
             str(cert.get("name", "")).strip().casefold(),
@@ -892,17 +904,6 @@ def validate_edited_resume(
                         ),
                     )
                 )
-    profile_summary = profile.get("professional_summary")
-    if profile_summary is not None and document.professional_summary != profile_summary:
-        issues.append(
-            FactualIssue(
-                severity="blocking",
-                code="unsupported_professional_summary",
-                message=(
-                    "The resume professional summary differs from the master profile."
-                ),
-            )
-        )
     source_employment = {
         (
             str(entry.get("employer", "")).strip().casefold(),

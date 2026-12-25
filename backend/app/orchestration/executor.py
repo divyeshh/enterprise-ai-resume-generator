@@ -41,10 +41,7 @@ class GenerationExecutor:
         return resume_id in self._active_ids
 
     def can_submit(self) -> bool:
-        return (
-            len(self._active_ids)
-            < self.settings.generation_max_outstanding_jobs
-        )
+        return len(self._active_ids) < self.settings.generation_max_outstanding_jobs
 
     def pair_is_active(
         self,
@@ -71,9 +68,7 @@ class GenerationExecutor:
         candidate_profile_id: str,
         job_description_id: str,
     ) -> None:
-        self._active_pairs.discard(
-            (candidate_profile_id, job_description_id)
-        )
+        self._active_pairs.discard((candidate_profile_id, job_description_id))
 
     async def shutdown(self) -> None:
         for task in list(self._tasks.values()):
@@ -101,8 +96,7 @@ class GenerationExecutor:
                     metadata = resume.execution_metadata or {}
                     owner = metadata.get("instance_id")
                     if (
-                        resume.generation_status
-                        == ResumeGenerationStatus.RUNNING
+                        resume.generation_status == ResumeGenerationStatus.RUNNING
                         and owner
                     ):
                         continue
@@ -157,7 +151,13 @@ class GenerationExecutor:
                 resume.generation_status = ResumeGenerationStatus.RUNNING
                 resume.current_stage = "profile_analyzer"
                 resume.generation_started_at = datetime.now(UTC)
+                existing_metadata = (
+                    resume.execution_metadata
+                    if isinstance(resume.execution_metadata, dict)
+                    else {}
+                )
                 resume.execution_metadata = {
+                    **existing_metadata,
                     "instance_id": self.instance_id,
                     "llm_call_count": 0,
                     "retry_count": 0,
@@ -245,9 +245,9 @@ class GenerationExecutor:
                 resume.generation_completed_at = datetime.now(UTC)
                 if result.get("safe_error"):
                     resume.failure_info = result["safe_error"]
-                reservation_id = (
-                    resume.execution_metadata or {}
-                ).get("ai_reservation_id")
+                reservation_id = (resume.execution_metadata or {}).get(
+                    "ai_reservation_id"
+                )
                 if reservation_id:
                     reservation = db.get(AIReservation, reservation_id)
                     if reservation is not None:
@@ -257,16 +257,50 @@ class GenerationExecutor:
                             else "failed"
                         )
                         from app.models.domain import AIUsageEvent
-                        db.add(AIUsageEvent(
-                            user_id=resume.user_id,
-                            operation_type="resume_generation",
-                            status=(
-                                "completed"
-                                if status in {"completed", "needs_review"}
-                                else "failed"
-                            ),
-                            correlation_id=correlation_id,
-                        ))
+
+                        db.add(
+                            AIUsageEvent(
+                                user_id=resume.user_id,
+                                operation_type="resume_generation",
+                                status=(
+                                    "completed"
+                                    if status in {"completed", "needs_review"}
+                                    else "failed"
+                                ),
+                                correlation_id=correlation_id,
+                            )
+                        )
+                else:
+                    fallback = db.scalar(
+                        select(AIReservation)
+                        .where(
+                            AIReservation.user_id == resume.user_id,
+                            AIReservation.operation_type == "resume_generation",
+                            AIReservation.status == "active",
+                        )
+                        .order_by(AIReservation.created_at.desc())
+                        .limit(1)
+                    )
+                    if fallback is not None:
+                        fallback.status = (
+                            "completed"
+                            if status in {"completed", "needs_review"}
+                            else "failed"
+                        )
+                        from app.models.domain import AIUsageEvent
+
+                        db.add(
+                            AIUsageEvent(
+                                user_id=resume.user_id,
+                                operation_type="resume_generation",
+                                status=(
+                                    "completed"
+                                    if status in {"completed", "needs_review"}
+                                    else "failed"
+                                ),
+                                correlation_id=correlation_id,
+                            )
+                        )
                 db.commit()
             generation_outcomes_total.labels(status).inc()
             generation_duration_seconds.observe(time.monotonic() - started)

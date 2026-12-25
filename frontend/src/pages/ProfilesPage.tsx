@@ -157,6 +157,12 @@ export default function ProfilesPage() {
 
   return <div className="space-y-6">
     <h1 className="text-2xl font-bold">My Profile</h1>
+    <div className="sticky top-16 z-20 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm shadow-sm">
+      <span className={dirty ? "font-semibold text-amber-700" : "font-semibold text-emerald-700"}>
+        {dirty ? "Unsaved changes" : "Saved"}
+      </span>
+      {dirty && <span className="text-slate-500">Review and save before leaving</span>}
+    </div>
     {message && <p role="status" className="text-sm text-emerald-700">{message}</p>}
     {error && <ErrorMessage message={error} />}
     <div className="max-w-5xl space-y-6">

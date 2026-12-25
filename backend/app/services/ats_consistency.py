@@ -13,12 +13,16 @@ ALIASES = {
     "amazon web services": "aws",
     "k8s": "kubernetes",
     "js": "javascript",
+    "artificial intelligence": "ai",
+    "machine learning": "ai ml",
+    "ai ml": "ai ml",
+    "artificial intelligence machine learning": "ai ml",
 }
 
 
 def normalize_requirement(value: str) -> str:
     value = value.strip().casefold().strip(".,;:!?").strip()
-    value = re.sub(r"[\s_-]+", " ", value)
+    value = re.sub(r"[\s/_-]+", " ", value)
     return ALIASES.get(value, value)
 
 
@@ -150,6 +154,9 @@ def validate_ats_analysis(
                 technical_skills or {},
                 profile.get("employment", []),
                 profile.get("projects", []),
+                profile.get("professional_summary", ""),
+                profile.get("education", []),
+                profile.get("certifications", []),
             )
         ]
     )

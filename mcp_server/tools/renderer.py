@@ -1,5 +1,6 @@
 import hashlib
 import html
+import re
 from io import BytesIO
 from typing import Any
 
@@ -27,7 +28,17 @@ def validate_resume(resume: dict[str, Any]) -> ResumeDocument:
 def format_date(value: Any) -> str:
     if value is None:
         return ""
-    return str(value)
+    text = str(value).strip()
+    match = re.match(r"^(\d{4})-(\d{2})(?:-\d{2})?$", text)
+    if match:
+        months = (
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        )
+        month = int(match.group(2))
+        if 1 <= month <= 12:
+            return f"{months[month - 1]} {match.group(1)}"
+    return text
 
 
 def generate_pdf(

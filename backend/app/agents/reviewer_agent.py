@@ -43,19 +43,6 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
                     )
                 )
 
-            profile_summary = profile.get("professional_summary")
-            resume_summary = resume.get("professional_summary")
-            if profile_summary is not None and resume_summary != profile_summary:
-                issues.append(
-                    FactualIssue(
-                        severity="blocking",
-                        code="unsupported_professional_summary",
-                        message=(
-                            "The resume changed the candidate professional summary."
-                        ),
-                    )
-                )
-
             source_skills = {
                 str(skill).strip().casefold()
                 for skills in profile.get("technical_skills", {}).values()
@@ -135,6 +122,50 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
                         ),
                     )
                 )
+
+            resume_employment_entries = resume.get("employment", [])
+            if profile.get("employment") and not resume_employment_entries:
+                issues.append(
+                    FactualIssue(
+                        severity="blocking",
+                        code="missing_employment_section",
+                        message=(
+                            "The resume omitted employment entries present "
+                            "in candidate evidence."
+                        ),
+                    )
+                )
+            for resume_entry in resume_employment_entries:
+                responsibilities = resume_entry.get("responsibilities", [])
+                achievements = resume_entry.get("achievements", [])
+                if not responsibilities and not achievements:
+                    issues.append(
+                        FactualIssue(
+                            severity="blocking",
+                            code="missing_employment_bullets",
+                            message=(
+                                "An employment entry is missing substantive "
+                                "responsibilities or achievements."
+                            ),
+                        )
+                    )
+
+            for section_name, profile_key in (
+                ("projects", "projects"),
+                ("education", "education"),
+                ("certifications", "certifications"),
+            ):
+                if profile.get(profile_key) and not resume.get(section_name):
+                    issues.append(
+                        FactualIssue(
+                            severity="blocking",
+                            code=f"missing_{section_name}",
+                            message=(
+                                f"The resume omitted {section_name} present "
+                                "in candidate evidence."
+                            ),
+                        )
+                    )
 
             if not resume.get("target_role") or not resume.get("professional_summary"):
                 issues.append(
@@ -312,20 +343,9 @@ class ReviewerAgent(BaseAgent[ReviewerInput, ReviewResult]):
                     "quality_assessment": "needs_revision",
                 }
             )
-        profile_summary = input_data.profile.get("professional_summary")
         resume_summary = input_data.resume_document.get("professional_summary")
-        if profile_summary is not None and resume_summary != profile_summary:
-            result.factual_issues.append(
-                FactualIssue(
-                    severity="blocking",
-                    code="unsupported_professional_summary",
-                    message="The resume changed the candidate professional summary.",
-                )
-            )
-            result = result.model_copy(
-                update={"approved": False, "quality_assessment": "needs_revision"}
-            )
-        elif profile_summary is None and resume_summary:
+        profile_summary = input_data.profile.get("professional_summary")
+        if profile_summary is None and resume_summary:
             evidence_words = [
                 str(item).casefold()
                 for skills in input_data.profile.get("technical_skills", {}).values()

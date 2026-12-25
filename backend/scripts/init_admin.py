@@ -11,8 +11,7 @@ from app.models.user import User, UserRole
 
 def main() -> None:
     full_name = (
-        os.getenv("ADMIN_FULL_NAME")
-        or input("Administrator full name: ").strip()
+        os.getenv("ADMIN_FULL_NAME") or input("Administrator full name: ").strip()
     )
     email = os.getenv("ADMIN_EMAIL") or input("Administrator email: ").strip()
     password = os.getenv("ADMIN_PASSWORD")
@@ -37,6 +36,11 @@ def main() -> None:
                     "Refusing to promote an existing public account. "
                     "Create the administrator using a different email."
                 )
+            if password:
+                existing.password_hash = hash_password(password)
+                existing.is_active = True
+                existing.is_approved = True
+                db.commit()
             print("Administrator already initialized.")
             return
         db.add(

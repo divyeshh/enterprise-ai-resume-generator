@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, model_validator
 
-MAX_ITEMS = 50
+MAX_ITEMS = 300
 NonEmptyString = Annotated[str, Field(min_length=1, max_length=300)]
 ShortText = Annotated[str, Field(max_length=2000)]
 
@@ -158,7 +158,7 @@ class CandidateProfileData(BaseModel):
     ] = None
     technical_skills: dict[
         Annotated[str, Field(min_length=1, max_length=100)],
-        Annotated[list[NonEmptyString], Field(max_length=MAX_ITEMS)],
+        Annotated[list[NonEmptyString], Field(max_length=300)],
     ] = Field(default_factory=dict, max_length=30)
     employment: list[EmploymentEntry] = Field(
         default_factory=list,
@@ -196,4 +196,3 @@ class CandidateProfileUpdate(BaseModel):
 
     title: Annotated[str | None, Field(min_length=2, max_length=300)] = None
     profile: dict | None = None
-

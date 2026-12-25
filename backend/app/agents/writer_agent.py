@@ -70,7 +70,7 @@ class ResumeWriterAgent(BaseAgent[ResumeWriterInput, ResumeDocument]):
                 user_prompt=json.dumps(compact, ensure_ascii=False),
                 output_model=ResumeWriterOutput,
                 correlation_id=correlation_id,
-                max_output_tokens=2048,
+                max_output_tokens=8192,
             )
         )
         source_achievements = [
@@ -112,8 +112,9 @@ class ResumeWriterAgent(BaseAgent[ResumeWriterInput, ResumeDocument]):
                 or "General Professional"
             ),
             professional_summary=(
-                source_profile.professional_summary
-                or response.value.professional_summary
+                response.value.professional_summary
+                or source_profile.professional_summary
+                or ""
             ),
             technical_skills=source_skill_categories,
             employment=source_profile.employment,
