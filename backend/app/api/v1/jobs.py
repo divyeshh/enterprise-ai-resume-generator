@@ -62,7 +62,10 @@ def list_jobs(
 ) -> list[JobDescriptionResponse]:
     jobs = db.scalars(
         select(JobDescription)
-        .where(JobDescription.user_id == current_user.id)
+        .where(
+            JobDescription.user_id == current_user.id,
+            JobDescription.is_archived.is_(False),
+        )
         .order_by(JobDescription.created_at.desc())
         .offset(offset)
         .limit(limit)
@@ -80,6 +83,7 @@ def get_job(
         select(JobDescription).where(
             JobDescription.id == job_id,
             JobDescription.user_id == current_user.id,
+            JobDescription.is_archived.is_(False),
         )
     )
     if job is None:
@@ -101,6 +105,7 @@ def update_job(
         select(JobDescription).where(
             JobDescription.id == job_id,
             JobDescription.user_id == current_user.id,
+            JobDescription.is_archived.is_(False),
         )
     )
     if job is None:
@@ -126,6 +131,7 @@ def delete_job(
         select(JobDescription).where(
             JobDescription.id == job_id,
             JobDescription.user_id == current_user.id,
+            JobDescription.is_archived.is_(False),
         )
     )
     if job is None:
@@ -139,9 +145,7 @@ def delete_job(
         )
     )
     if referenced:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Job description is referenced by an existing resume",
-        )
-    db.delete(job)
+        job.is_archived = True
+    else:
+        db.delete(job)
     db.commit()

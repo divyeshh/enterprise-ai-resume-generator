@@ -280,7 +280,7 @@ def test_job_invalid_size_and_untrusted_fields(client, db_session) -> None:
     assert unexpected.status_code == 422
 
 
-def test_profile_job_resume_ownership_and_delete_conflict(
+def test_profile_delete_conflict_and_referenced_job_archive(
     client,
     db_session,
 ) -> None:
@@ -303,6 +303,7 @@ def test_profile_job_resume_ownership_and_delete_conflict(
         job_description_id=job_id,
         title="Synthetic Resume",
     )
+    original_snapshot = resume.job_snapshot.copy()
     listed = client.get("/api/v1/resumes", headers=headers)
     assert listed.status_code == 200
     assert listed.json()[0]["id"] == resume.id
@@ -319,8 +320,20 @@ def test_profile_job_resume_ownership_and_delete_conflict(
             f"/api/v1/jobs/{job_id}",
             headers=headers,
         ).status_code
-        == 409
+        == 204
     )
+    assert client.get(f"/api/v1/jobs/{job_id}", headers=headers).status_code == 404
+    assert client.get("/api/v1/jobs", headers=headers).json() == []
+    assert client.patch(
+        f"/api/v1/jobs/{job_id}", headers=headers, json={"title": "Changed"}
+    ).status_code == 404
+    assert client.post(
+        "/api/v1/resumes/generate",
+        headers=headers,
+        json={"candidate_profile_id": profile_id, "job_description_id": job_id},
+    ).status_code == 404
+    session.refresh(resume)
+    assert resume.job_snapshot == original_snapshot
 
     update_resume_status(
         session,

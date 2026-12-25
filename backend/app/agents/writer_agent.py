@@ -58,8 +58,15 @@ class ResumeWriterAgent(BaseAgent[ResumeWriterInput, ResumeDocument]):
             "achievements": [
                 achievement.description for achievement in source_profile.achievements
             ],
-            "profile_analysis": input_data.profile_analysis,
-            "ats_analysis": input_data.ats_analysis,
+            "ats_analysis": {
+                key: input_data.ats_analysis.get(key)
+                for key in (
+                    "target_role",
+                    "required_skills",
+                    "preferred_skills",
+                    "tailoring_recommendations",
+                )
+            },
             "reviewer_feedback": input_data.reviewer_feedback,
             "retrieved_guidance": input_data.retrieved_guidance or {},
         }
@@ -67,7 +74,9 @@ class ResumeWriterAgent(BaseAgent[ResumeWriterInput, ResumeDocument]):
         response = await self.provider.generate_structured(
             StructuredRequest(
                 system_prompt=WRITER_SYSTEM,
-                user_prompt=json.dumps(compact, ensure_ascii=False),
+                user_prompt=json.dumps(
+                    compact, ensure_ascii=False, separators=(",", ":")
+                ),
                 output_model=ResumeWriterOutput,
                 correlation_id=correlation_id,
                 max_output_tokens=8192,

@@ -482,6 +482,8 @@ class GroqProvider(LLMProvider[T], Generic[T]):
             last_error,
             (InvalidJSONError, SchemaValidationError, TruncatedOutputError),
         ):
+            last_error.outbound_request_count = attempt + 1
+            last_error.retry_count = attempt
             llm_failures_total.labels(
                 "groq",
                 "structured",

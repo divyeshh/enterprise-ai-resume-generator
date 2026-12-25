@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.core.config import get_settings
+from app.main import app, create_app
 
 client = TestClient(app)
 
@@ -24,3 +25,19 @@ def test_health_returns_healthy_status() -> None:
         "status": "healthy",
         "application": "ResumeForge AI",
     }
+
+
+def test_delete_cors_preflight(monkeypatch) -> None:
+    monkeypatch.setenv("CORS_ORIGINS", "http://localhost:5173")
+    get_settings.cache_clear()
+    test_client = TestClient(create_app())
+    response = test_client.options(
+        "/api/v1/jobs/synthetic",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "DELETE",
+            "Access-Control-Request-Headers": "authorization",
+        },
+    )
+    assert response.status_code == 200
+    assert "DELETE" in response.headers["access-control-allow-methods"]

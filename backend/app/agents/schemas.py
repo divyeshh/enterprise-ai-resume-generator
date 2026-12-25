@@ -28,7 +28,7 @@ class ProfileSkillCategory(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     category: str = Field(min_length=1, max_length=100)
-    skills: list[str] = Field(default_factory=list, max_length=100)
+    skills: list[str] = Field(default_factory=list, max_length=300)
 
 
 class ProfileAnalysis(BaseModel):

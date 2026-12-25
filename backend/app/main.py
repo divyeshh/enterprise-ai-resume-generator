@@ -116,7 +116,7 @@ def create_app() -> FastAPI:
             if origin.strip()
         ],
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
     )
     application.include_router(auth_router, prefix="/api/v1")

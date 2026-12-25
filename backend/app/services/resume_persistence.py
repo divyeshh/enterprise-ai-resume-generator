@@ -28,6 +28,7 @@ def create_resume_generation_record(
         select(JobDescription).where(
             JobDescription.id == job_description_id,
             JobDescription.user_id == user_id,
+            JobDescription.is_archived.is_(False),
         )
     )
     if profile is None or job is None:

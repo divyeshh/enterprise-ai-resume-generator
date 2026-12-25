@@ -6,6 +6,7 @@ from app.agents.inputs import ProfileAnalyzerInput
 from app.agents.privacy import minimize_profile_for_external_provider
 from app.agents.prompts import PROFILE_SYSTEM
 from app.agents.schemas import AgentExecutionMetadata, ProfileAnalysis
+from app.llm.exceptions import SchemaValidationError
 from app.llm.schemas import StructuredRequest
 from app.observability.metrics import (
     agent_duration_seconds,
@@ -31,25 +32,49 @@ class ProfileAnalyzerAgent(BaseAgent[ProfileAnalyzerInput, ProfileAnalysis]):
         experience_years = calculate_experience_years(employment)
         compact = {
             "evidence_manifest": build_evidence_manifest(input_data.profile),
-            "technical_skills": profile.get("technical_skills", {}),
-            "employment": employment,
-            "education": profile.get("education", []),
-            "projects": profile.get("projects", []),
-            "certifications": profile.get("certifications", []),
-            "achievements": profile.get("achievements", []),
             "languages": profile.get("languages", []),
             "deterministic_experience_years": experience_years,
         }
         started = time.monotonic()
-        response = await self.provider.generate_structured(
-            StructuredRequest(
-                system_prompt=PROFILE_SYSTEM,
-                user_prompt=json.dumps(compact, ensure_ascii=False),
-                output_model=ProfileAnalysis,
-                correlation_id=correlation_id,
-                max_output_tokens=2048,
+        try:
+            response = await self.provider.generate_structured(
+                StructuredRequest(
+                    system_prompt=PROFILE_SYSTEM,
+                    user_prompt=json.dumps(compact, ensure_ascii=False),
+                    output_model=ProfileAnalysis,
+                    correlation_id=correlation_id,
+                    max_output_tokens=2048,
+                )
             )
-        )
+        except SchemaValidationError as exc:
+            level = "senior" if experience_years >= 7 else (
+                "mid" if experience_years >= 3 else "entry"
+            )
+            result = ProfileAnalysis(
+                technical_skills=[
+                    {"category": category, "skills": skills}
+                    for category, skills in profile.get("technical_skills", {}).items()
+                ],
+                experience_years=experience_years,
+                experience_level=level,
+                missing_or_inconsistent=[
+                    "Profile analysis used a years-based seniority estimate after "
+                    "the provider response failed validation."
+                ],
+            )
+            metadata = AgentExecutionMetadata(
+                agent=self.name,
+                provider=getattr(self.provider, "provider_name", "unknown"),
+                model=getattr(self.provider, "model", "unknown"),
+                duration_seconds=time.monotonic() - started,
+                finish_reason="deterministic_fallback",
+                provider_error_category="schema_validation",
+                outbound_request_count=exc.outbound_request_count,
+                retry_count=exc.retry_count,
+            )
+            agent_duration_seconds.labels(self.name).observe(metadata.duration_seconds)
+            agent_invocations_total.labels(self.name, "fallback").inc()
+            return result, metadata
         result_metadata = AgentExecutionMetadata(
             agent=self.name,
             provider=response.provider,

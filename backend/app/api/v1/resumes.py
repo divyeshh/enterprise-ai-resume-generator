@@ -121,6 +121,7 @@ async def generate_resume(
             select(JobDescription).where(
                 JobDescription.id == payload.job_description_id,
                 JobDescription.user_id == current_user.id,
+                JobDescription.is_archived.is_(False),
             )
         )
     elif payload.job_title and payload.raw_job_description:

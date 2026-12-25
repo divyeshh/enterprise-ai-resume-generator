@@ -12,6 +12,8 @@ from app.agents.schemas import (
     ProfileAnalysis,
     ReviewResult,
 )
+from app.agents.writer_agent import ResumeWriterOutput
+from app.llm.exceptions import SchemaValidationError
 from app.llm.mock_provider import MockLLMProvider
 from app.orchestration.workflow import ResumeGenerationWorkflow
 
@@ -260,6 +262,69 @@ async def test_compiled_langgraph_successful_execution() -> None:
     assert result["resume_document"] is not None
     assert result["review_result"]["approved"] is True
     assert result["execution_metadata"]["llm_call_count"] == 4
+
+
+@pytest.mark.anyio
+async def test_large_profile_survives_analyzer_schema_failure() -> None:
+    class SchemaFailureProvider(MockLLMProvider):
+        async def generate_structured(self, request):
+            if request.output_model is ProfileAnalysis:
+                error = SchemaValidationError("Synthetic schema failure")
+                error.outbound_request_count = 2
+                error.retry_count = 1
+                raise error
+            if request.output_model is ResumeWriterOutput:
+                assert len(request.system_prompt) + len(request.user_prompt) <= 4096 * 4
+            return await super().generate_structured(request)
+
+    skills = [f"Synthetic skill {index}" for index in range(174)]
+    employment = [
+        {
+            **PROFILE["employment"][0],
+            "id": f"employment-{index}",
+            "employer": f"Synthetic Company {index}",
+            "start_date": f"{2010 + index * 3}-01-01",
+            "end_date": f"{2012 + index * 3}-12-31",
+            "is_current": False,
+            "responsibilities": [
+                f"Built synthetic system {index}-{bullet}."
+                for bullet in range(5)
+            ],
+        }
+        for index in range(5)
+    ]
+    profile = {
+        **PROFILE,
+        "technical_skills": {"Technical": skills},
+        "employment": employment,
+    }
+    provider = SchemaFailureProvider(
+        structured_responses=[ats_response(), resume_response(), review_response()]
+    )
+    result = await ResumeGenerationWorkflow(provider).run({
+        "generation_id": "large-generation",
+        "user_id": "synthetic-user",
+        "correlation_id": "large-profile",
+        "candidate_profile_snapshot": profile,
+        "job_description_snapshot": JOB,
+        "revision_count": 0,
+    })
+    assert result["generation_status"] == "completed"
+    assert result["profile_analysis"]["technical_skills"][0]["skills"] == skills
+    assert result["resume_document"]["technical_skills"][0]["skills"] == skills
+    assert [
+        len(entry["responsibilities"])
+        for entry in result["resume_document"]["employment"]
+    ] == [5, 5, 5, 5, 5]
+    assert result["execution_metadata"]["agent_metadata"][0]["finish_reason"] == (
+        "deterministic_fallback"
+    )
+    assert (
+        result["execution_metadata"]["agent_metadata"][0]["outbound_request_count"] == 2
+    )
+    assert result["execution_metadata"]["agent_metadata"][0]["retry_count"] == 1
+    assert result["ats_analysis"] is not None
+    assert result["review_result"]["approved"] is True
 
 
 @pytest.mark.anyio

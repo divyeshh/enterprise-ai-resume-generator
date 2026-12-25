@@ -214,10 +214,12 @@ async def test_malformed_json_and_schema_errors_are_distinct(
         "_create",
         AsyncMock(return_value=_SyntheticResponse('{"wrong":1}')),
     )
-    with pytest.raises(SchemaValidationError):
+    with pytest.raises(SchemaValidationError) as error:
         await provider.generate_structured(
             StructuredRequest("system", "user", SyntheticOutput)
         )
+    assert error.value.outbound_request_count == 2
+    assert error.value.retry_count == 1
     await provider.close()
 
 
